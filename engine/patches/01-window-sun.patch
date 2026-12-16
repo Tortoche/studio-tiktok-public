@@ -1,0 +1,234 @@
+From b321c7eaf597a5c2614db054a777e0ffa1653db1 Mon Sep 17 00:00:00 2001
+From: Tortoche <105551741+Tortoche@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 21:16:06 +0100
+Subject: [PATCH] feat(sets): window_sun look opens bedroom and cafeteria
+ windows to the sun
+
+With look key window_sun, the bedroom's back wall and the cafeteria's
+left wall get real openings, the sky panes stop casting shadows, the
+ceiling no longer overhangs the walls, and the sun is aimed through
+the windows. The bedroom gets two Poly Haven (CC0) props from the
+free-assets folder outside the repo; the renderer writes the ones it
+placed to assets_used.json beside the frames, for credits. Without the
+key, every set is built as before.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ bounce/render/blender_render.py |  2 +
+ bounce/render/sets.py           | 23 +++++++++
+ bounce/render/sets_school.py    | 84 ++++++++++++++++++++++++++++-----
+ 3 files changed, 97 insertions(+), 12 deletions(-)
+
+diff --git a/bounce/render/blender_render.py b/bounce/render/blender_render.py
+index 22d0662..28bad99 100644
+--- a/bounce/render/blender_render.py
++++ b/bounce/render/blender_render.py
+@@ -636,6 +636,8 @@ for ob in list(bpy.data.objects) + [cam.data]:
+                                 kp.interpolation = "LINEAR"
+ 
+ os.makedirs(outdir, exist_ok=True)
++if bsets.ASSETS_USED:                     # credits: which free assets (catalogue keys) this segment shows
++    json.dump(sorted(bsets.ASSETS_USED), open(os.path.join(outdir, "assets_used.json"), "w"))
+ scene.render.filepath = os.path.join(outdir, "")
+ scene.render.use_file_extension = True
+ print("LOOK", LOOK["name"], "quality", QUALITY, "dof", "auto" if DOF == 0 else DOF)
+diff --git a/bounce/render/sets.py b/bounce/render/sets.py
+index 07ab880..24e7f80 100644
+--- a/bounce/render/sets.py
++++ b/bounce/render/sets.py
+@@ -634,6 +634,29 @@ def math_rad(d):
+     return math.radians(d)
+ 
+ 
++# free assets from outside the repo (Poly Haven, CC0): ~/Documents/assets-libres, or STUDIO_ASSETS
++ASSETS_LIBRES = os.environ.get("STUDIO_ASSETS") or os.path.join(os.path.expanduser("~"), "Documents", "assets-libres")
++ASSETS_USED = set()   # catalogue keys of the free assets this render placed (written next to the frames)
++
++
++def free_model(rel, loc, yaw=0.0, scale=1.0):
++    """Import a free glTF model (path relative to ASSETS_LIBRES) at loc; None when the library isn't on this PC."""
++    path = os.path.join(ASSETS_LIBRES, rel)
++    if not os.path.exists(path):
++        return None
++    before = set(bpy.data.objects)
++    bpy.ops.import_scene.gltf(filepath=path)
++    new = [o for o in bpy.data.objects if o not in before]
++    roots = [o for o in new if o.parent is None]
++    for o in roots:
++        o.location = Vector(loc)
++        o.rotation_mode = "XYZ"
++        o.rotation_euler = (0.0, 0.0, math.radians(yaw))
++        o.scale = (scale, scale, scale)
++    ASSETS_USED.add(rel.replace(os.sep, "/"))
++    return new
++
++
+ def sun(energy=2.75, elev=52, az=-38, color="#fff1dc", angle=2.0, shadow=True):
+     """az in camera terms: 0 = behind the default camera (+y side), negative = screen-left (+x)."""
+     s = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+diff --git a/bounce/render/sets_school.py b/bounce/render/sets_school.py
+index 2b04b22..fed2f81 100644
+--- a/bounce/render/sets_school.py
++++ b/bounce/render/sets_school.py
+@@ -28,6 +28,36 @@ M.update(bus="9680600452", caf_table="14012601044", tray="14281230139", desk="13
+ 
+ # ------------------------------------------------------------------ helpers
+ 
++def holed(B, center, size, z0, z1, m, holes):
++    """A wall box (footprint center/size, from z0 to z1) with window holes [(u0, u1, h0, h1)] along its long axis."""
++    (cx, cy), (sx, sy) = center, size
++    along_x = sx >= sy
++    lo, hi = (cx - sx / 2, cx + sx / 2) if along_x else (cy - sy / 2, cy + sy / 2)
++    cuts = sorted({lo, hi, *[u for h in holes for u in h[:2]]})
++
++    def piece(u0, u1, h0, h1):
++        if u1 - u0 > 1e-3 and h1 - h0 > 1e-3:
++            mid, ln = (u0 + u1) / 2, u1 - u0
++            B.box((mid, cy, (h0 + h1) / 2) if along_x else (cx, mid, (h0 + h1) / 2),
++                  (ln, sy, h1 - h0) if along_x else (sx, ln, h1 - h0), m)
++
++    for u0, u1 in zip(cuts, cuts[1:]):
++        hole = next((h for h in holes if h[0] <= u0 and u1 <= h[1]), None)
++        if hole:
++            piece(u0, u1, z0, max(z0, hole[2]))
++            piece(u0, u1, min(z1, hole[3]), z1)
++        else:
++            piece(u0, u1, z0, z1)
++
++
++def window_sun(lk, elev, az):
++    """ref2 look: the set's sun moved so it shines in through the windows (the set built it from the look)."""
++    for o in [o for o in bpy.data.objects if o.type == "LIGHT" and o.data.type == "SUN"]:
++        bpy.data.objects.remove(o)
++    s = lk["sun"]
++    S.sun(max(s["energy"], 4.0) * 3.0, elev, az, s["color"], 1.5, True)
++
++
+ 
+ def area_light(loc, size, energy, color="#fff6ea", shadow=True, rot=(0.0, 0.0, 0.0), square=False):
+     L = bpy.data.lights.new("area", "AREA")
+@@ -307,12 +337,18 @@ def cafeteria(rng, lk):
+     pcols = [mat("cposter%d" % i, c, 0.6) for i, c in enumerate(
+         ("#ff5d5d", "#ffd23c", "#4fc3ff", "#7ee081", "#b48cff", "#ffffff"))]
+ 
+-    def wall(name, center, size, p, n, extra=None):
++    sunny = bool(lk.get("window_sun"))
++    holes = [(Y0 + 5.0 + k * 7.5 - 2.5, Y0 + 5.0 + k * 7.5 + 2.5, 5.2, 9.7) for k in range(4)]
++
++    def wall(name, center, size, p, n, extra=None, holed_wall=False):
+         B = Batch(name)
+         cx, cy = center
+         sx, sy = size
+         B.box((cx, cy, 2.6), (sx, sy, 5.2), band)
+-        B.box((cx, cy, 5.2 + (H - 5.2) / 2), (sx, sy, H - 5.2), cream)
++        if sunny and holed_wall:
++            holed(B, center, size, 5.2, H, cream, holes)
++        else:
++            B.box((cx, cy, 5.2 + (H - 5.2) / 2), (sx, sy, H - 5.2), cream)
+         if extra:
+             extra(B)
+         cutaway(B.build(), p, n)
+@@ -332,14 +368,19 @@ def cafeteria(rng, lk):
+         def fn(B):
+             for k in range(4):
+                 yy = Y0 + 5.0 + k * 7.5
+-                B.box((x + f * 0.2, yy, 7.2), (0.1, 5.0, 5.0), win)
++                if sunny:
++                    gb = Batch("caf_glass")
++                    gb.box((x - f * 0.6, yy, 7.45), (0.1, 5.0, 4.5), emit_mat("caf_sky", "#ffe2b8", 1.4))
++                    gb.build(shadows=False)
++                else:
++                    B.box((x + f * 0.2, yy, 7.2), (0.1, 5.0, 5.0), win)
+                 B.box((x + f * 0.25, yy, 4.5), (0.6, 5.6, 0.3), trim)
+         return fn
+ 
+     wall("caf_back", (0, Y0 - 0.25), (X1 - X0, 0.5), (0, Y0, 0), (0, 1, 0), back)
+     wall("caf_front", (0, Y1 + 0.25), (X1 - X0, 0.5), (0, Y1, 0), (0, -1, 0),
+          lambda B: posters(B, rng, X0 + 2, X1 - 2, Y1 - 0.15, 6.5, 11.5, -1, pcols, every=(6, 9)))
+-    wall("caf_left", (X0 - 0.25, 0), (0.5, Y1 - Y0), (X0, 0, 0), (1, 0, 0), side_windows(X0, 1))
++    wall("caf_left", (X0 - 0.25, 0), (0.5, Y1 - Y0), (X0, 0, 0), (1, 0, 0), side_windows(X0, 1), holed_wall=True)
+     wall("caf_right", (X1 + 0.25, 0), (0.5, Y1 - Y0), (X1, 0, 0), (-1, 0, 0), side_windows(X1, -1))
+     # serving counter (front face at y = -5.0), sneeze guard, food pans
+     B = Batch("counter")
+@@ -382,12 +423,15 @@ def cafeteria(rng, lk):
+     place("vending", (22.0, 14.5, 0.0), yaw=180, occ=True)
+     place("vending", (18.5, 14.5, 0.0), yaw=180, occ=True)
+     C = Batch("caf_ceiling")
+-    C.box((0, 0, H + 0.2), (X1 - X0 + 60, Y1 - Y0 + 60, 0.4), mat("ceiling", "#f4f4f6", 0.8))
++    pad = 1.0 if sunny else 60.0                 # a ceiling overhanging the walls would shade the windows from the sun
++    C.box((0, 0, H + 0.2), (X1 - X0 + pad, Y1 - Y0 + pad, 0.4), mat("ceiling", "#f4f4f6", 0.8))
+     panel = emit_mat("panel", "#fffaf0", 3.5 * lights)
+     for gx in (-21.0, -7.0, 7.0, 21.0):
+         for gy in (-8.0, 2.0, 11.0):
+             C.box((gx, gy, H - 0.05), (6.0, 2.2, 0.1), panel)
+-    cutaway(C.build(shadows=False), (0, 0, H), (0, 0, -1))
++    cutaway(C.build(shadows=sunny), (0, 0, H), (0, 0, -1))
++    if sunny:
++        window_sun(lk, 30.0, 70.0)
+     for gx in (-21.0, -7.0, 7.0, 21.0):
+         for gy in (-8.0, 2.0, 11.0):
+             area_light((gx, gy, H - 0.3), (6.0, 2.2), 700.0 * lights, "#fff4e6", shadow=(abs(gx) < 10 and gy < 5))
+@@ -406,9 +450,14 @@ def bedroom(rng, lk):
+     pcols = [mat("rposter%d" % i, c, 0.6) for i, c in enumerate(
+         ("#ff6f59", "#4361ee", "#ffd23f", "#7b2cbf", "#06d6a0", "#ffffff"))]
+ 
+-    def wall(name, c, size, p, n, extra=None):
++    sunny = bool(lk.get("window_sun"))
++
++    def wall(name, c, size, p, n, extra=None, holes=()):
+         B = Batch(name)
+-        B.box((c[0], c[1], H / 2), (size[0], size[1], H), wallm)
++        if sunny and holes:
++            holed(B, c, size, 0.0, H, wallm, holes)
++        else:
++            B.box((c[0], c[1], H / 2), (size[0], size[1], H), wallm)
+         B.box((c[0], c[1], 3.4), (size[0] + 0.02, size[1] + 0.02, 0.5), stripe)
+         B.box((c[0], c[1], 0.25), (size[0] + 0.04, size[1] + 0.04, 0.5), trim)
+         objs = B.build()
+@@ -424,7 +473,13 @@ def bedroom(rng, lk):
+         fr.box((0.0, -Y + 0.25, 4.6), (4.2, 0.3, 7.8), wood)
+         out += fr.build()
+         wb = Batch("window")
+-        wb.box((7.0, -Y + 0.3, 5.6), (5.0, 0.1, 4.4), emit_mat("bedroom_sky", "#bfe6ff", 1.8))
++        if sunny:                                # the sky pane lets the sun through; seen from inside, still sky
++            gb = Batch("window_sky")
++            gb.box((7.0, -Y - 0.6, 5.6), (5.0, 0.1, 4.4), emit_mat("bedroom_sky", "#ffe2b8", 1.6))
++            out += gb.build(shadows=False)
++            S.free_model("polyhaven/models/potted_plant_02/potted_plant_02_1k.gltf", (9.0, -Y + 0.9, 3.4), 0, 3.5)
++        else:
++            wb.box((7.0, -Y + 0.3, 5.6), (5.0, 0.1, 4.4), emit_mat("bedroom_sky", "#bfe6ff", 1.8))
+         wb.box((7.0, -Y + 0.35, 5.6), (5.4, 0.2, 0.25), trim)
+         wb.box((7.0, -Y + 0.35, 5.6), (0.25, 0.2, 4.8), trim)
+         wb.box((4.1, -Y + 0.5, 5.4), (1.0, 0.4, 6.0), mat("curtain", "#ff5d73", 0.8))
+@@ -458,9 +513,11 @@ def bedroom(rng, lk):
+             db.box((X - 0.1, -1.0 + k * 3.0, 7.0), (0.08, 2.2, 2.8), rng.choice(pcols))
+         out += db.build()
+         point((X - 1.8, 4.3, 4.6), "#ffcf8a", 120.0, 0.4)
++        if sunny:
++            S.free_model("polyhaven/models/alarm_clock_01/alarm_clock_01_1k.gltf", (X - 1.6, 3.6, 3.15), -90, 3.5)
+         return out
+ 
+-    wall("room_back", (0, -Y - 0.25), (2 * X, 0.5), (0, -Y, 0), (0, 1, 0), back)
++    wall("room_back", (0, -Y - 0.25), (2 * X, 0.5), (0, -Y, 0), (0, 1, 0), back, holes=[(4.5, 9.5, 3.4, 7.8)])
+     def front():                                 # y = +Y: bedroom door, posters, hamper (seen in the mirror POV)
+         fb = Batch("room_front_dressing")
+         fb.box((-6.0, Y - 0.15, 4.0), (4.6, 0.3, 8.2), trim)
+@@ -487,10 +544,13 @@ def bedroom(rng, lk):
+     tb.cone((3.2, 6.8, 0.0), 0.8, 0.8, 1.6, mat("ball", "#06d6a0", 0.5), sides=12)
+     tb.build()
+     C = Batch("room_ceiling")
+-    C.box((0, 0, H + 0.2), (2 * X + 40, 2 * Y + 40, 0.4), mat("ceiling", "#fbfbfb", 0.8))
++    pad = 1.0 if sunny else 40.0                 # a ceiling overhanging the walls would shade the window from the sun
++    C.box((0, 0, H + 0.2), (2 * X + pad, 2 * Y + pad, 0.4), mat("ceiling", "#fbfbfb", 0.8))
+     C.cone((0.0, 0.0, H - 0.25), 1.6, 1.4, 0.25, emit_mat("ceil_lamp", "#fff7e8", 2.5), sides=20)
+-    cutaway(C.build(shadows=False), (0, 0, H), (0, 0, -1))
++    cutaway(C.build(shadows=sunny), (0, 0, H), (0, 0, -1))
+     area_light((0.0, 0.0, H - 0.4), (5.0, 5.0), 900.0, "#fff1e0", shadow=True, square=True)
++    if sunny:
++        window_sun(lk, 30.0, -155.0)        # low sun from the right of the window: a patch mid-floor
+     area_light((7.0, -Y + 1.0, 5.6), (5.0, 4.4), 500.0, "#d9efff", shadow=False, rot=(math.radians(90), 0, 0))
+ 
+ 
+-- 
+2.54.0.windows.1
+

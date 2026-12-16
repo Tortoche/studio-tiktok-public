@@ -1,0 +1,32 @@
+# secrets and local settings: never committed
+.env
+.env.*
+keys.env
+*.key
+settings.json
+settings.local.json
+.claude/settings.local.json
+
+# dependencies, builds
+node_modules/
+.venv/
+__pycache__/
+dist/
+
+# renders and media made by the studio
+projets/
+renders/
+*.mp4
+*.mov
+*.wav
+*.blend1
+!openfilm/**/*.mp4
+
+# Town Story Engine is installed beside the repo, or here by scripts/setup-engine.py
+engine/town-story-engine/
+
+# restored backups (pnpm backup restore, or the home page)
+restauration-*/
+
+# internal handover notes: kept outside the public repo
+docs/relais.md

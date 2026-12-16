@@ -1,0 +1,16 @@
+diff --git a/bounce/render/blender_render.py b/bounce/render/blender_render.py
+index 28bad99..28998ce 100644
+--- a/bounce/render/blender_render.py
++++ b/bounce/render/blender_render.py
+@@ -635,6 +635,11 @@ for ob in list(bpy.data.objects) + [cam.data]:
+                             for kp in fc.keyframe_points:
+                                 kp.interpolation = "LINEAR"
+ 
++# studio look (e.g. its cartoon style): a script that restyles the built scene, run here with this module's names
++_look_script = os.environ.get("STUDIO_LOOK_SCRIPT")
++if _look_script:
++    exec(compile(open(_look_script, encoding="utf-8").read(), _look_script, "exec"), globals())
++
+ os.makedirs(outdir, exist_ok=True)
+ if bsets.ASSETS_USED:                     # credits: which free assets (catalogue keys) this segment shows
+     json.dump(sorted(bsets.ASSETS_USED), open(os.path.join(outdir, "assets_used.json"), "w"))

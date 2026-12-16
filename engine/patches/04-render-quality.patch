@@ -1,0 +1,15 @@
+diff --git a/bounce/render/blender_render.py b/bounce/render/blender_render.py
+--- a/bounce/render/blender_render.py
++++ b/bounce/render/blender_render.py
+@@ -482,6 +482,11 @@ def build_compositor(lk):
+ 
+ 
+ build_compositor(LOOK)
++# studio render profile (brouillon / normal / haute): a script that tunes EEVEE, set materials and lights,
++# run here with this module's names (studio/pipeline/rendu_blender.py); unset = unchanged
++_quality_script = os.environ.get("STUDIO_QUALITY_SCRIPT")
++if _quality_script:
++    exec(compile(open(_quality_script, encoding="utf-8").read(), _quality_script, "exec"), globals())
+ 
+ 
+ # ------------------------------------------------------------------ DOF

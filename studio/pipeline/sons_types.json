@@ -1,0 +1,25 @@
+{
+ "_lisez_moi": "Types de sons des vidéos TikTok et leurs équivalents libres. 'local' : fichiers du moteur (assets/sfx, essayés dans l'ordre, un par usage), 'bibliotheque' : recherche dans la bibliothèque libre d'OpenFilm (CC0) si aucun fichier local. Jamais de son extrait d'une vidéo de référence.",
+ "_licences": {
+  "kenney": "Kenney (kenney.nl), CC0 1.0 domaine public",
+  "bigsoundbank": "BigSoundBank.com (Joseph Sardin), libre de droits, usage commercial permis, revente des sons bruts interdite",
+  "openfilm": "Bibliothèque OpenFilm, CC0 domaine public"
+ },
+ "whoosh": {"quoi": "passage d'air rapide sur une coupe ou un mouvement", "local": ["whoosh_0.wav", "whoosh_1.wav", "whoosh_2.wav"], "licence": "bigsoundbank", "bibliotheque": "fast whoosh transition"},
+ "swoosh": {"quoi": "balayage court et aigu (glissement de texte, d'image)", "local": [], "bibliotheque": "short swoosh swipe"},
+ "boom": {"quoi": "impact grave et lourd, révélation", "local": ["bodyfall_0.wav", "bodyfall_1.wav", "bodyfall_2.wav"], "licence": "bigsoundbank", "bibliotheque": "dramatic drum hit"},
+ "hit": {"quoi": "coup sec très fort façon « vine boom », la chute d'une blague", "local": ["hit_soft_0.wav", "hit_soft_1.wav", "hit_soft_2.wav", "hit_soft_3.wav"], "licence": "kenney", "bibliotheque": "dramatic impact hit"},
+ "coup": {"quoi": "coup de poing ou choc court", "local": ["punch_0.wav", "punch_1.wav", "punch_2.wav", "punch_3.wav", "punch_4.wav"], "licence": "kenney", "bibliotheque": "cartoon body slam thud"},
+ "scratch": {"quoi": "disque rayé, arrêt net de la musique", "local": ["ui_scratch_0.wav", "ui_scratch_1.wav", "ui_scratch_2.wav"], "licence": "kenney", "bibliotheque": "record scratch"},
+ "ding": {"quoi": "petite cloche, bonne idée, réussite", "local": ["ui_confirm_0.wav", "ui_confirm_1.wav", "ui_confirm_2.wav"], "licence": "kenney", "bibliotheque": "bright completion chime"},
+ "pop": {"quoi": "bulle qui éclate, apparition d'un élément", "local": ["ui_pop_0.wav", "ui_pop_1.wav", "ui_pop_2.wav", "ui_pop_3.wav"], "licence": "kenney", "bibliotheque": "cartoon pop"},
+ "boing": {"quoi": "ressort, rebond comique", "local": [], "bibliotheque": "cartoon spring boing"},
+ "rire": {"quoi": "rires (public, sitcom)", "local": [], "bibliotheque": "cartoon laugh"},
+ "gasp": {"quoi": "souffle de surprise", "local": [], "bibliotheque": "surprised gasp"},
+ "foule_ooh": {"quoi": "« oooh » d'une foule", "local": [], "bibliotheque": "crowd ooh reaction"},
+ "riser": {"quoi": "montée de tension avant une révélation", "local": [], "bibliotheque": "suspense riser"},
+ "trombone": {"quoi": "trombone triste, échec", "local": ["ui_error_0.wav", "ui_error_1.wav"], "licence": "kenney", "bibliotheque": "sad trombone fail"},
+ "tic": {"quoi": "tic-tac, compte à rebours", "local": ["ui_toggle_0.wav", "ui_toggle_1.wav"], "licence": "kenney", "bibliotheque": "clock ticking"},
+ "sonnerie": {"quoi": "téléphone qui sonne", "local": [], "bibliotheque": "phone ringing"},
+ "glitch": {"quoi": "bug, saut d'image", "local": ["ui_glitch_0.wav", "ui_glitch_1.wav", "ui_glitch_2.wav"], "licence": "kenney", "bibliotheque": "digital glitch"}
+}

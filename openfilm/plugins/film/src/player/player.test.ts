@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { anchorTime, decodes, EASE_STEP, LONG_SOUND, easedLead, fadeSteps, fileTime, joinAt, JUMP, nextSoundFetch, soundClockMoves, soundKey, soundsDue, stretchRate } from './player.ts';
+import { levelAt, mediaPlays, type VolumeEase } from '../../lib/film-doc.mjs';
+
+test('a sound\'s fades as ramps: where it is now, then each corner after it', () => {
+  /* 4 s long, 1 s in, 2 s out */
+  assert.deepEqual(fadeSteps(0, 4, [1, 2]), [[0, 0], [1, 1], [2, 1], [4, 0]]);
+  assert.deepEqual(fadeSteps(0.5, 4, [1, 2]), [[0.5, 0.5], [1, 1], [2, 1], [4, 0]]);
+  /* played from inside the fade out */
+  assert.deepEqual(fadeSteps(3, 4, [1, 2]), [[3, 0.5], [4, 0]]);
+  assert.deepEqual(fadeSteps(1, 4, undefined), [[1, 1]]);
+  /* only a fade out: full until it starts */
+  assert.deepEqual(fadeSteps(0, 2, [0, 0.5]), [[0, 1], [1.5, 1], [2, 0]]);
+});
+
+test('a sound\'s volume over its time as ramps: each point, steps between two (the line bends), times its fades', () => {
+  const levels: [number, number][] = [[1, 1], [2, 0.125]];
+  const steps = fadeSteps(0, 4, undefined, levels);
+  assert.deepEqual(steps[0], [0, 1], 'before its first point: its level');
+  assert.ok(steps.some(([u, g]) => u === 1 && g === 1), 'at the first point');
+  assert.ok(steps.some(([u, g]) => u === 2 && g === 0.125), 'at the second');
+  assert.deepEqual(steps.at(-1), [4, 0.125], 'held after the last, to its end');
+  /* between the two, many steps, each on the line */
+  const between = steps.filter(([u]) => u > 1 && u < 2);
+  assert.ok(between.length >= 30, `${between.length} steps between`);
+  for (const [u, g] of between) assert.ok(Math.abs(g - (1 - (u - 1) / 2) ** 3) < 1e-12, `${u}: ${g}`);
+  /* straight between steps, it is under a hundredth of a dB off the line anywhere */
+  for (let i = 1; i < steps.length; i++) {
+    const [u0, g0] = steps[i - 1]!, [u1, g1] = steps[i]!;
+    const mid = (u0 + u1) / 2, want = mid <= 1 ? 1 : mid >= 2 ? 0.125 : (1 - (mid - 1) / 2) ** 3;
+    assert.ok(Math.abs(20 * Math.log10((g0 + g1) / 2 / want)) < 0.01, `between ${u0} and ${u1}`);
+  }
+  /* its fades on top; started late, from where it is */
+  const faded = fadeSteps(1.5, 4, [0, 1], levels);
+  assert.equal(faded[0]![0], 1.5);
+  assert.ok(Math.abs(faded[0]![1] - 0.75 ** 3) < 1e-12);
+  assert.deepEqual(faded.find(([u]) => u === 3), [3, 0.125], 'the fade out starts at its level');
+  assert.deepEqual(faded.at(-1), [4, 0]);
+});
+
+test('a volume point\'s curve as the preview hears it: steps on the curve, straight between them within a twentieth of a dB', () => {
+  for (const ease of ['ease-in', 'ease-out', 'ease-in-out'] as const) {
+    const levels: [number, number, VolumeEase?][] = [[1, 1, ease], [2, 0.125]];
+    const steps = fadeSteps(0, 4, undefined, levels);
+    for (const [u, g] of steps) assert.ok(Math.abs(g - levelAt(levels, u)) < 1e-12, `${ease} at ${u}`);
+    for (let i = 1; i < steps.length; i++) {
+      const [u0, g0] = steps[i - 1]!, [u1, g1] = steps[i]!;
+      const want = levelAt(levels, (u0 + u1) / 2);
+      assert.ok(Math.abs(20 * Math.log10((g0 + g1) / 2 / want)) < 0.05, `${ease} between ${u0} and ${u1}`);
+    }
+  }
+});
+
+test('the film plays on a line: held at its second until its moment comes, then on at its rate', () => {
+  const a = { t: 10, at: 1000, rate: 1 };
+  assert.equal(anchorTime(a, 900), 10, 'before the sound is heard the picture waits where it starts');
+  assert.equal(anchorTime(a, 1000), 10);
+  assert.equal(anchorTime(a, 1500), 10.5);
+  assert.equal(anchorTime({ ...a, rate: 2 }, 1500), 11);
+});
+
+test('the sound\'s lead over the page\'s clock is eased in a little at a time, taken at once when far off or new', () => {
+  assert.equal(easedLead(null, 3.25), 3.25, 'the first one is taken as it is');
+  assert.equal(easedLead(3.25, 3.2502), 3.2502, 'within a step: taken');
+  assert.equal(easedLead(3.25, 3.26), 3.25 + EASE_STEP, 'further: one step toward it');
+  assert.equal(easedLead(3.25, 3.24), 3.25 - EASE_STEP);
+  assert.equal(easedLead(3.25, 3.25 + JUMP + 0.01), 3.25 + JUMP + 0.01, 'far off: another device, taken at once');
+});
+
+test('the next fetch follows the nearest use of each sound across edits and seeks, keeping ties in queue order', () => {
+  const clip = (at: number, stream: number) => ({ src: 'rec.mp4', stream, at, from: 0, to: 2, volume: 1, speed: 1 });
+  const sounds = [clip(0, 1), clip(10, 1), clip(20, 1), clip(12, 2), clip(12, 3)];
+  const queued = [{ src: 'removed.mp4' }, { src: 'rec.mp4#track=3' }, { src: 'rec.mp4#track=2' }, { src: 'rec.mp4' }];
+  assert.equal(nextSoundFetch(sounds, queued, 11), 3, 'the middle use is playing');
+  assert.equal(nextSoundFetch(sounds, queued, 12), 1, 'both tracks start now, track 3 was queued first');
+  assert.equal(nextSoundFetch(sounds, queued, 14), 3, 'an upcoming use comes before a past one');
+  assert.equal(nextSoundFetch(sounds.slice(0, 2), queued, 24), 3, 'a past use comes before a removed sound');
+  assert.equal(nextSoundFetch([], queued, 0), 0, 'only removed sounds remain');
+  assert.equal(nextSoundFetch(sounds, [], 0), -1);
+});
+
+test('choosing among a thousand waiting fetches reads each clip once', () => {
+  let reads = 0;
+  const queued = Array.from({ length: 1000 }, (_, i) => ({ src: `${i}.mp4` }));
+  const sounds = queued.map(({ src }, at) => ({ get src() { reads++; return src; }, at, from: 0, to: 1, volume: 1, speed: 1 }));
+  assert.equal(nextSoundFetch(sounds, queued, 720.5), 720);
+  assert.equal(reads, sounds.length);
+});
+
+test('sounds are started a few seconds ahead of the film, each once, solo leaving the others out', () => {
+  const s = (at: number, length: number, clip: string) => ({ src: `${clip}.wav`, at, from: 0, to: length, volume: 1, speed: 1, clip });
+  const sounds = [s(0, 2, 'a'), s(1, 20, 'b'), s(9, 1, 'c'), s(30, 1, 'd')];
+  assert.deepEqual(soundsDue(sounds, 1.5, 9.5, new Set(), null), [0, 1, 2], 'playing at 1.5, or starting before 9.5');
+  assert.deepEqual(soundsDue(sounds, 1.5, 9.5, new Set([0, 2]), null), [1], 'not started twice');
+  assert.deepEqual(soundsDue(sounds, 2.5, 9.5, new Set(), null), [1, 2], 'one that ended before is not');
+  assert.deepEqual(soundsDue(sounds, 1.5, 9.5, new Set(), new Set(['b'])), [1], 'solo: only the clips heard');
+  /* a sound of a faster clip lasts less on the film */
+  assert.deepEqual(soundsDue([{ ...s(0, 4, 'e'), speed: 2 }], 2.5, 3, new Set(), null), []);
+});
+
+test('a sound heard at another speed is played by a media element at its rate, pitch kept; at 1× it is decoded', () => {
+  /* its clip's speed by the viewer's */
+  assert.equal(stretchRate(2, 1), 2);
+  assert.equal(stretchRate(2, 0.75), 1.5);
+  assert.equal(stretchRate(1, 0.25), 0.25);
+  assert.equal(stretchRate(1, 1 / 3), 0.3333);
+  /* at 1× (by any pair), the decoded sound plays */
+  assert.equal(stretchRate(1, 1), null);
+  assert.equal(stretchRate(2, 0.5), null);
+  /* within what a browser plays */
+  assert.equal(stretchRate(64, 2), 16);
+  assert.equal(stretchRate(0.1, 0.25), 1 / 16);
+});
+
+test('a sound is heard here only at a rate a browser plays: past 16× or under 1/16×, the picture goes on alone', () => {
+  /* a clip's speed by the viewer's */
+  assert.equal(mediaPlays(16 * 1), true);
+  assert.equal(mediaPlays(4 * 4), true);
+  assert.equal(mediaPlays(0.25 * 0.25), true);
+  assert.equal(mediaPlays(0.1 * 1), true);
+  assert.equal(mediaPlays(100 * 1), false);
+  assert.equal(mediaPlays(16 * 1.5), false);
+  assert.equal(mediaPlays(0.1 * 0.25), false);
+});
+
+test('where in its file a sound is at a film second', () => {
+  /* a clip at 2× of the file's seconds 10–20, at film second 4 */
+  const s = { src: 'a.wav', at: 4, from: 10, to: 20, volume: 1, speed: 2 };
+  assert.equal(fileTime(s, 4), 10);
+  assert.equal(fileTime(s, 5), 12);
+  assert.equal(fileTime({ ...s, speed: 1 }, 6.5), 12.5);
+});
+
+test('a sound whose file is ready only late joins where the film is then, not where loading began; ended, not at all', () => {
+  /* 4 s long from film second 2, at 2×; the line: film second 1 heard at audio time 10, the film at the viewer's 1× */
+  const s = { src: 'a.wav', at: 2, from: 10, to: 18, volume: 1, speed: 2, clip: 'a' };
+  const heard = { t: 1, at: 10 };
+  /* due at film second 2 (audio 11), ready at audio 12.5: film second 3.5, its file 13 s in */
+  assert.equal(joinAt(s, heard, 12.5, 1, 2), 3.5);
+  assert.equal(fileTime(s, 3.5), 13);
+  /* ready on time: from its start */
+  assert.equal(joinAt(s, heard, 10.5, 1, 2), 2);
+  /* the viewer at 2×: twice as far on */
+  assert.equal(joinAt(s, heard, 12, 2, 2), 5);
+  /* ready after it ended (film second 6) */
+  assert.equal(joinAt(s, heard, 15.5, 1, 2), null);
+});
+
+test('a sound longer than LONG_SOUND is streamed by a media element, not decoded whole; one of unknown length is decoded', () => {
+  assert.equal(decodes(3), true);
+  assert.equal(decodes(LONG_SOUND), true);
+  assert.equal(decodes(LONG_SOUND + 1), false);
+  assert.equal(decodes(20 * 60), true, 'a 20-minute talking head is still decoded, sample for sample in sync');
+  assert.equal(decodes(13436), false, 'a 3 h 43 min recording: some 5 GB decoded');
+  assert.equal(decodes(null), true, 'not told: decoded, as before');
+  assert.equal(decodes(Number.NaN), true);
+});
+
+test('each of a file\'s sounds is fetched and kept apart (film.html\'s #track=); the first by the file\'s own name', () => {
+  assert.equal(soundKey({ src: '/assets/rec.mp4' }), '/assets/rec.mp4');
+  assert.equal(soundKey({ src: '/assets/rec.mp4', stream: 1 }), '/assets/rec.mp4');
+  assert.equal(soundKey({ src: '/assets/rec.mp4', stream: 2 }), '/assets/rec.mp4#track=2');
+  assert.notEqual(soundKey({ src: '/assets/rec.mp4', stream: 2 }), soundKey({ src: '/assets/rec.mp4', stream: 3 }));
+});
+
+test('a sound\'s clock that stands still while the page\'s goes on has stopped (the film then plays on silent)', () => {
+  assert.equal(soundClockMoves(0.25, 250), true, 'with the page');
+  assert.equal(soundClockMoves(0.2, 250), true, 'a device handing out its time in blocks');
+  assert.equal(soundClockMoves(0, 250), false, 'stopped: the device gives it no time');
+  assert.equal(soundClockMoves(0.01, 250), false, 'a block now and then is still stopped');
+});

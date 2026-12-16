@@ -1,0 +1,28 @@
+/* The Community's Films (library/FilmsPage), as YouTube's home: the page filled, 24 round it; its chips, where they
+   come from, their order and Publish in a bar that stays at the top; the films 1 to 5 across, 16 between them and 32
+   between rows; the page at most 2260 wide. */
+
+.page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; container-type: inline-size; }
+.column { width: 100%; max-width: 2260px; margin-inline: auto; padding: 0 24px 96px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* its bar: the stores' (library/StoreBar) */
+
+/* as many across as the first page's film shelves: 1 to 4, then 5 from 1400 and never more, the cards growing past
+   it (River 2026-12-06: full screen, too many cards across is too much to take in) */
+.grid { --across: 4; display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 32px 16px; margin-top: 12px; }
+@container (min-width: 1448px) { .grid { --across: 5; } }
+@container (max-width: 1048px) { .grid { --across: 3; } }
+@container (max-width: 808px) { .grid { --across: 2; } }
+@container (max-width: 520px) { .grid { --across: 1; } }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 24px; color: var(--text-faint); font-size: 14px; text-align: center; }
+.empty p { margin: 0; }
+
+.skeleton { aspect-ratio: 16 / 9; border-radius: 12px; background: var(--bg-field); animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+/* the list's end while more films are read past what the Community's index carries */
+.more { height: 48px; }
+/* the makers' collections, in the films' grid (library/FilmCollections) */
+.collections { margin-top: 12px; }

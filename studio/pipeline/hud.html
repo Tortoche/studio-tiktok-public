@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- A game-HUD widget as an OpenFilm page (style_ref2.hud_clips fills P): a frame is a function of t. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: 'Arial Black', Arial, sans-serif; font-weight: 900; color: #fff; }
+  .stroke { text-shadow: 4px 4px 0 #000, -4px -4px 0 #000, 4px -4px 0 #000, -4px 4px 0 #000, 0 6px 14px rgba(0,0,0,.5); }
+  #w { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .panel { position: absolute; left: 70px; right: 70px; top: 20px; padding: 22px 34px; border-radius: 34px;
+           background: rgba(10, 12, 24, .72); border: 5px solid #ffe11a; box-shadow: 0 10px 0 rgba(0,0,0,.35); }
+  .label { font-size: 38px; letter-spacing: 2px; color: #fff; }
+  .value { font-size: 104px; line-height: 1; color: #ffe11a; margin-top: 6px; }
+  .track { margin-top: 18px; height: 54px; border-radius: 27px; background: #2b2f45; overflow: hidden; border: 4px solid #000; }
+  .fill { height: 100%; border-radius: 22px; background: linear-gradient(90deg, #36d65a, #ffe11a); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .pct { font-size: 64px; color: #ffe11a; }
+  .plus { position: absolute; right: 90px; font-size: 76px; color: #3dff6e; }
+  .phone { position: absolute; inset: 0; border-radius: 80px; background: linear-gradient(#1b2140, #0b0d18);
+           border: 10px solid #000; box-shadow: 0 20px 60px rgba(0,0,0,.6); text-align: center; }
+  .avatar { width: 300px; height: 300px; border-radius: 50%; margin: 170px auto 40px; background: #ff7aa8;
+            display: grid; place-items: center; font-size: 160px; border: 8px solid #fff; }
+  .name { font-size: 96px; }
+  .sub { font-size: 40px; color: #b9c0e0; margin-top: 10px; }
+  .btns { position: absolute; left: 0; right: 0; bottom: 140px; display: flex; justify-content: space-around; }
+  .btn { width: 170px; height: 170px; border-radius: 50%; display: grid; place-items: center; font-size: 80px; }
+  .card { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+  .rays { position: absolute; left: -60%; top: -60%; width: 220%; height: 220%;
+          background: repeating-conic-gradient(from 0deg, #120d02 0deg 9deg, #c99400 9deg 18deg); }
+  .title { position: relative; font-size: 150px; line-height: 1.05; text-align: center; color: #ffe11a; padding: 0 60px; }
+</style>
+</head>
+<body>
+<div id="w"></div>
+<script>
+const P = /*P*/{};
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const pop = (t) => (t < 0.25 ? 0.6 + 0.55 * ease(t / 0.25) : 1.15 - 0.15 * ease((t - 0.25) / 0.15));
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+function draw(t) {
+  if (P.kind === 'timer') {
+    const v = P.from != null ? mmss(Math.max(0, P.from - Math.floor(t))) : esc(P.value);
+    return `<div class="panel stroke"><div class="label">${esc(P.label)}</div><div class="value">${v}</div></div>`;
+  }
+  if (P.kind === 'bar') {
+    const k = ease((t - 0.3) / 0.6), pct = Math.round(P.from + (P.to - P.from) * k);
+    const up = P.to - P.from, rise = Math.min(1, Math.max(0, (t - 0.3) / 1.1));
+    const plus = up && t > 0.3 ? `<div class="plus stroke" style="top:${200 - 50 * rise}px;opacity:${1 - Math.max(0, rise - 0.6) / 0.4}">${up > 0 ? '+' : ''}${up} %</div>` : '';
+    return `<div class="panel stroke"><div class="row"><div class="label">${esc(P.label)}</div><div class="pct">${pct} %</div></div>
+      <div class="track"><div class="fill" style="width:${pct}%"></div></div></div>${plus}`;
+  }
+  if (P.kind === 'phone') {
+    const ring = t < 2 ? Math.sin(t * 40) * 3 : 0;
+    return `<div class="phone" style="transform:rotate(${ring}deg)"><div class="avatar stroke">${esc((P.name || '?')[0])}</div>
+      <div class="name stroke">${esc(P.name)}</div><div class="sub">Appel entrant…</div>
+      <div class="btns"><div class="btn" style="background:#ff3b45">✕</div><div class="btn" style="background:#2fd158">✆</div></div></div>`;
+  }
+  return `<div class="card"><div class="rays" style="transform:rotate(${t * 25}deg)"></div>
+    <div class="title stroke">${esc(P.text)}</div></div>`;
+}
+
+window.film = {
+  width: P.w, height: P.h,
+  ready: () => document.fonts.load("900 80px 'Arial Black'"),
+  frame(t) {
+    const w = document.getElementById('w');
+    w.innerHTML = draw(t);
+    w.style.transform = `scale(${pop(t)})`;
+  },
+};
+</script>
+</body>
+</html>

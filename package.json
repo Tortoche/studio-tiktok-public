@@ -1,0 +1,20 @@
+{
+  "name": "studio-tiktok",
+  "private": true,
+  "description": "Studio TikTok: vidéos courtes style Roblox « Dans cette ville », de l'histoire à la publication. Construit sur OpenFilm.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "setup": "pnpm --dir openfilm install && python engine/setup.py --fix && python studio/assets/fetch_polyhaven.py && (node studio/setup/doctor.mjs || exit 0)",
+    "dev": "node studio/app/dev.mjs",
+    "home": "node studio/app/server.mjs",
+    "video": "python studio/pipeline/studio.py",
+    "test": "python studio/pipeline/test_studio.py",
+    "doctor": "node studio/setup/doctor.mjs",
+    "publier-public": "python studio/setup/publier_public.py",
+    "backup": "node studio/app/backup.mjs",
+    "backup:install": "node studio/app/backup.mjs install"
+  }
+}

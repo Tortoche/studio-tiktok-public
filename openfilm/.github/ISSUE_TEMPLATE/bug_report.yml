@@ -1,0 +1,21 @@
+name: Bug report
+description: Something went wrong while using OpenFilm.
+labels: [bug]
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Write in any language. OS and OpenFilm versions, screenshots, and recordings are optional.
+      placeholder: |-
+        What steps led to the problem?
+        What did you expect, and what happened instead?
+        If you saw an error message, paste it here.
+        If known, include your operating system, its version, and your OpenFilm version.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove personal details and secrets before posting.
+        [Ask a usage question](https://github.com/openfilm/openfilm/discussions) or [report a security issue privately](https://github.com/openfilm/openfilm/blob/main/SECURITY.md).

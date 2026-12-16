@@ -1,0 +1,93 @@
+# Valeurs de test fictives d'openfilm/ (dépôt amont public) tolérées par pnpm publier-public.
+# Une ligne : chemin, empreinte de la valeur exacte, puis la nature en note.
+openfilm/CODE_OF_CONDUCT.md dd362643e57359fc  # e-mail
+openfilm/SECURITY.md dd362643e57359fc  # e-mail
+openfilm/TRADEMARK.md dd362643e57359fc  # e-mail
+openfilm/apps/desktop/bench/agent-updates.test.mjs 9184eaabe8929d35  # chemin personnel
+openfilm/apps/desktop/chat/src/components/prompt-editor/mention-menu.ts fb98d44ad7501a95  # e-mail
+openfilm/apps/desktop/scripts/release.mjs dd362643e57359fc  # e-mail
+openfilm/apps/desktop/src/agent-context.test.mjs ffe27392eb3e6ac8  # chemin personnel
+openfilm/apps/desktop/src/agent-records.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/agent-roster.test.mjs 552354592821b7e6  # IP privée
+openfilm/apps/desktop/src/agent-sign-in.test.mjs eccda90348adffaa  # chemin personnel
+openfilm/apps/desktop/src/agent-updates.test.mjs 1f19107742728ff8  # chemin personnel
+openfilm/apps/desktop/src/agent-updates.test.mjs 564785b42c6cc3dd  # chemin personnel
+openfilm/apps/desktop/src/agent-updates.test.mjs afaa0c80d78314ac  # chemin personnel
+openfilm/apps/desktop/src/agent-updates.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/agent-updates.test.mjs e254cb65d5b79814  # chemin personnel
+openfilm/apps/desktop/src/agent-updates.test.mjs eaec400dbaa8da05  # chemin personnel
+openfilm/apps/desktop/src/agent-updates.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/apps/desktop/src/agents.test.mjs 35f315a7aa1ec4a0  # chemin personnel
+openfilm/apps/desktop/src/agents.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/agents.test.mjs eccda90348adffaa  # chemin personnel
+openfilm/apps/desktop/src/agents.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/apps/desktop/src/attachment-place.test.mjs 1f19107742728ff8  # chemin personnel
+openfilm/apps/desktop/src/attachment-place.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/attachment-place.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/apps/desktop/src/browser-policy.test.mjs 76c11b4f2e9e35f7  # IP privée
+openfilm/apps/desktop/src/browser-policy.test.mjs 805ebf201c523f69  # IP privée
+openfilm/apps/desktop/src/browser-policy.test.mjs 8e099943f7370d7e  # IP privée
+openfilm/apps/desktop/src/browser-policy.test.mjs 9fee1dbd126b61ad  # IP privée
+openfilm/apps/desktop/src/browser-policy.test.mjs c5eb5a4cc76a5cdb  # IP privée
+openfilm/apps/desktop/src/browser-policy.test.mjs f9863b6fa829fa6e  # IP privée
+openfilm/apps/desktop/src/composer-pills.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/composer-pills.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/apps/desktop/src/environment.test.mjs 1f19107742728ff8  # chemin personnel
+openfilm/apps/desktop/src/environment.test.mjs 232337896e547ba4  # IP privée
+openfilm/apps/desktop/src/environment.test.mjs 4fb0798e0eb02d53  # IP privée
+openfilm/apps/desktop/src/environment.test.mjs 5da4236dba69f926  # IP privée
+openfilm/apps/desktop/src/environment.test.mjs b0d56c1d28390f7e  # IP privée
+openfilm/apps/desktop/src/environment.test.mjs eccda90348adffaa  # chemin personnel
+openfilm/apps/desktop/src/environment.test.mjs f5047344122f0dee  # IP privée
+openfilm/apps/desktop/src/folder-dialog.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/install-incomplete.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/read-only-command.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/step-file.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/apps/desktop/src/step-file.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/apps/desktop/src/turn-notices.test.mjs 6c2b82b5db2d55c4  # clé
+openfilm/apps/desktop/src/turn-notices.test.mjs fb98d44ad7501a95  # e-mail
+openfilm/apps/desktop/src/update-controller.test.mjs ffe27392eb3e6ac8  # chemin personnel
+openfilm/e2e/studio/server/fetch-repo.test.mjs 553a6288cee61408  # e-mail
+openfilm/e2e/studio/server/media-reconnect.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/packages/openfilm/CHANGELOG.md e2d25de1afed87d6  # chemin personnel
+openfilm/packages/openfilm/TRADEMARK.md dd362643e57359fc  # e-mail
+openfilm/packages/openfilm/library/text/text/files/fonts/ZCOOLKuaiLe.ttf fd738915ef0500b4  # e-mail
+openfilm/packages/openfilm/src/connector-list.test.mjs dc40f519172c72b2  # e-mail
+openfilm/packages/openfilm/src/local-asr.test.mjs 1f19107742728ff8  # chemin personnel
+openfilm/packages/openfilm/src/local-asr.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/packages/openfilm/src/node-program.test.mjs c033a7efb16d867f  # chemin personnel
+openfilm/packages/openfilm/src/problems.test.mjs f6ce7a0e96497cd8  # clé
+openfilm/packages/openfilm/studio/server/accounts.test.mjs 71218802f2ce20e4  # e-mail
+openfilm/packages/openfilm/studio/server/providers/door.test.mjs ed59ba399ab699d8  # clé
+openfilm/packages/openfilm/studio/server/providers/signers.mjs 2f0f1d938835f72a  # affectation
+openfilm/packages/openfilm/studio/server/providers/signers.test.mjs bc76098016c5a6e8  # affectation
+openfilm/packages/openfilm/studio/server/providers/web.mjs 4b2228c26597aeca  # IP privée
+openfilm/packages/openfilm/studio/server/providers/web.mjs 4fb0798e0eb02d53  # IP privée
+openfilm/packages/openfilm/studio/server/providers/web.mjs 5da4236dba69f926  # IP privée
+openfilm/packages/openfilm/studio/server/providers/web.mjs b0d56c1d28390f7e  # IP privée
+openfilm/packages/openfilm/studio/server/providers/web.test.mjs c1f84a1e172898b7  # IP privée
+openfilm/packages/openfilm/studio/server/providers/web.test.mjs c5eb5a4cc76a5cdb  # IP privée
+openfilm/packages/openfilm/studio/server/sealed-keys.test.mjs 7ba485ea9bc1fe36  # clé
+openfilm/packages/openfilm/studio/ui/src/components/library/CommunityShare.tsx 7bb2f41af7287e35  # affectation
+openfilm/packages/openfilm/studio/ui/src/i18n/en.ts 552354592821b7e6  # IP privée
+openfilm/packages/openfilm/studio/ui/src/i18n/en.ts dd362643e57359fc  # e-mail
+openfilm/packages/openfilm/studio/ui/src/i18n/es.ts 552354592821b7e6  # IP privée
+openfilm/packages/openfilm/studio/ui/src/i18n/es.ts dd362643e57359fc  # e-mail
+openfilm/packages/openfilm/studio/ui/src/i18n/ja.ts 552354592821b7e6  # IP privée
+openfilm/packages/openfilm/studio/ui/src/i18n/ja.ts dd362643e57359fc  # e-mail
+openfilm/packages/openfilm/studio/ui/src/i18n/ko.ts 552354592821b7e6  # IP privée
+openfilm/packages/openfilm/studio/ui/src/i18n/ko.ts dd362643e57359fc  # e-mail
+openfilm/packages/openfilm/studio/ui/src/i18n/zh-CN.ts 552354592821b7e6  # IP privée
+openfilm/packages/openfilm/studio/ui/src/i18n/zh-CN.ts dd362643e57359fc  # e-mail
+openfilm/packages/shared/src/agent-activity.test.ts c033a7efb16d867f  # chemin personnel
+openfilm/packages/shared/src/contract.test.ts c033a7efb16d867f  # chemin personnel
+openfilm/plugins/film/lib/render.mjs eaec400dbaa8da05  # chemin personnel
+openfilm/plugins/film/server/community-film.test.mjs d67ee745ad52ec11  # clé
+openfilm/plugins/film/server/nle-windows-path.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/plugins/film/server/otio.test.mjs ed9203c8078e4c6b  # chemin personnel
+openfilm/plugins/film/test/engine/vendor/three-gpu-pathtracer/build/index.module.js 7d5c3ee99d32bb5d  # e-mail
+openfilm/plugins/film/test/engine/vendor/three-gpu-pathtracer/build/index.module.js ac6ce188a5db2bbf  # e-mail
+openfilm/plugins/film/test/engine/vendor/three/build/three.tsl.js a83feb3577b76e9b  # e-mail
+openfilm/plugins/mimo/mimo.test.mjs ed59ba399ab699d8  # clé
+openfilm/plugins/openai/openai.test.mjs c871f067542d565c  # clé
+openfilm/scripts/audit-public.mjs 9f4ea015c59e4b35  # chemin personnel

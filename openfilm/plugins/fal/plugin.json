@@ -1,0 +1,293 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "fal",
+  "description": "A fast platform for generative media: Seedance and Kling video, FLUX pictures, music and sound effects.",
+  "author": {
+    "name": "OpenFilm",
+    "url": "https://openfilm.dev"
+  },
+  "homepage": "https://openfilm.dev",
+  "repository": "https://github.com/openfilm/openfilm/tree/main/plugins/fal",
+  "license": "MIT",
+  "extensions": {
+    "dev.openfilm": {
+      "order": 106,
+      "title": {
+        "en": "fal.ai",
+        "zh-CN": "fal.ai",
+        "ja": "fal.ai",
+        "ko": "fal.ai",
+        "es": "fal.ai"
+      },
+      "summary": {
+        "en": "A fast platform for generative media: Seedance and Kling video, FLUX pictures, music and sound effects.",
+        "zh-CN": "快速的生成式媒体平台：Seedance 和可灵视频、FLUX 图片、音乐和音效。",
+        "ja": "高速な生成メディアのプラットフォーム：Seedance と Kling のビデオ、FLUX の画像、音楽、効果音。",
+        "ko": "빠른 생성형 미디어 플랫폼: Seedance와 Kling 비디오, FLUX 이미지, 음악, 효과음.",
+        "es": "Una plataforma rápida de medios generativos: vídeo de Seedance y Kling, imágenes FLUX, música y efectos de sonido."
+      },
+      "about": "fal.ai, with the person's own key",
+      "on": false,
+      "service": {
+        "name": "fal.ai",
+        "verbs": [
+          "image",
+          "video",
+          "music",
+          "sfx"
+        ],
+        "models": {
+          "image": [
+            {
+              "id": "fal-ai/flux-2-pro",
+              "name": "FLUX.2 [pro]",
+              "spec": {
+                "ratios": [
+                  "16:9",
+                  "9:16",
+                  "1:1",
+                  "4:3",
+                  "3:4",
+                  "3:2",
+                  "2:3",
+                  "21:9"
+                ],
+                "refs": 0,
+                "sizes": [
+                  "1k",
+                  "2k"
+                ]
+              }
+            },
+            {
+              "id": "fal-ai/flux-2-max",
+              "name": "FLUX.2 [max]",
+              "spec": {
+                "ratios": [
+                  "16:9",
+                  "9:16",
+                  "1:1",
+                  "4:3",
+                  "3:4",
+                  "3:2",
+                  "2:3",
+                  "21:9"
+                ],
+                "refs": 0,
+                "sizes": [
+                  "1k",
+                  "2k"
+                ]
+              }
+            }
+          ],
+          "video": [
+            {
+              "id": "seedance-2.0",
+              "name": "Seedance 2.0",
+              "spec": {
+                "ratios": [
+                  "21:9",
+                  "16:9",
+                  "4:3",
+                  "1:1",
+                  "3:4",
+                  "9:16"
+                ],
+                "seconds": [
+                  4,
+                  15
+                ],
+                "refs": 9,
+                "frames": true,
+                "sizes": [
+                  "1080p"
+                ],
+                "clip": true,
+                "voice": true,
+                "voiceNeedsVisual": true
+              }
+            },
+            {
+              "id": "seedance-2.0-fast",
+              "name": "Seedance 2.0 Fast",
+              "spec": {
+                "ratios": [
+                  "21:9",
+                  "16:9",
+                  "4:3",
+                  "1:1",
+                  "3:4",
+                  "9:16"
+                ],
+                "seconds": [
+                  4,
+                  15
+                ],
+                "refs": 9,
+                "frames": true,
+                "sizes": [
+                  "720p"
+                ],
+                "clip": true,
+                "voice": true,
+                "voiceNeedsVisual": true
+              }
+            },
+            {
+              "id": "kling-3.0-pro",
+              "name": "Kling 3.0 Pro",
+              "spec": {
+                "ratios": [
+                  "16:9",
+                  "9:16",
+                  "1:1"
+                ],
+                "seconds": [
+                  3,
+                  15
+                ],
+                "refs": 0,
+                "frames": true
+              }
+            },
+            {
+              "id": "kling-3.0-standard",
+              "name": "Kling 3.0 Standard",
+              "spec": {
+                "ratios": [
+                  "16:9",
+                  "9:16",
+                  "1:1"
+                ],
+                "seconds": [
+                  3,
+                  15
+                ],
+                "refs": 0,
+                "frames": true
+              }
+            },
+            {
+              "id": "kling-o3-edit",
+              "name": "Kling O3 Edit (changes what the prompt names in a clip)",
+              "spec": {
+                "seconds": [
+                  3,
+                  15
+                ],
+                "refs": 4,
+                "needs": "clip"
+              }
+            },
+            {
+              "id": "kling-o3-reference",
+              "name": "Kling O3 Reference (a new clip with a clip's camera and motion)",
+              "spec": {
+                "seconds": [
+                  3,
+                  15
+                ],
+                "refs": 4,
+                "needs": "clip"
+              }
+            },
+            {
+              "id": "luma-ray-3.2",
+              "name": "Luma Ray 3.2 Modify (a clip redrawn, its performance kept)",
+              "spec": {
+                "seconds": [
+                  1,
+                  18
+                ],
+                "refs": 0,
+                "needs": "clip"
+              }
+            },
+            {
+              "id": "minimax-h3-max-recast",
+              "name": "MiniMax H3 Max Recast (a clip's people replaced)",
+              "spec": {
+                "seconds": [
+                  5,
+                  30
+                ],
+                "refs": 4,
+                "needs": "clip"
+              }
+            },
+            {
+              "id": "omnihuman-v2",
+              "name": "OmniHuman v2 (a person in a picture speaking a recording)",
+              "spec": {
+                "seconds": [
+                  4,
+                  300
+                ],
+                "refs": 1,
+                "needs": "audio"
+              }
+            },
+            {
+              "id": "kling-avatar-v2",
+              "name": "Kling Avatar v2 (a person in a picture speaking a recording)",
+              "spec": {
+                "seconds": [
+                  2,
+                  300
+                ],
+                "refs": 1,
+                "needs": "audio"
+              }
+            },
+            {
+              "id": "sync-3",
+              "name": "sync-3 (a clip's lips made to follow a recording)",
+              "spec": {
+                "seconds": [
+                  1,
+                  600
+                ],
+                "refs": 0,
+                "needs": "audio"
+              }
+            }
+          ],
+          "music": [
+            {
+              "id": "fal-ai/stable-audio-25/text-to-audio",
+              "name": "Stable Audio 2.5"
+            },
+            {
+              "id": "fal-ai/lyria2",
+              "name": "Lyria 2"
+            }
+          ],
+          "sfx": [
+            {
+              "id": "fal-ai/stable-audio-25/text-to-audio",
+              "name": "Stable Audio 2.5"
+            }
+          ]
+        },
+        "key": {
+          "env": "FAL_KEY",
+          "hosts": [
+            "queue.fal.run",
+            "rest.alpha.fal.ai"
+          ],
+          "urls": [
+            "OPENFILM_FAL_URL",
+            "OPENFILM_FAL_REST_URL"
+          ]
+        },
+        "links": {
+          "keys": "https://fal.ai/dashboard/keys",
+          "billing": "https://fal.ai/dashboard/billing",
+          "pricing": "https://fal.ai/pricing"
+        },
+        "site": "fal.ai"
+      }
+    }
+  }
+}

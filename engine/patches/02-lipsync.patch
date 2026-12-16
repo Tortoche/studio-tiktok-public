@@ -1,0 +1,37 @@
+From: Tortoche <105551741+Tortoche@users.noreply.github.com>
+Subject: [PATCH] feat(plan): per-frame faces from the studio's lipsync.json
+
+When a clip folder holds lipsync.json ({"actors": {name: [[t0, t1, face],
+...]}} in clip seconds), an actor's face during those spans is the given
+image (a path without .png), over the plan's own faces. Without the file,
+or with TS_LIPSYNC=0, nothing changes.
+---
+diff --git a/bounce/tools/plan_story.py b/bounce/tools/plan_story.py
+index 5d795e3..de1a94b 100644
+--- a/bounce/tools/plan_story.py
++++ b/bounce/tools/plan_story.py
+@@ -896,9 +896,24 @@ def build_beat(plan, i):
+                 C.punch(c, at(sh["punch"]), sh.get("punch_amount", 0.13))
+     else:
+         _auto_shots(S, i, group, falls, walkers, reactions, dur)
++    _lipsync(plan, actors, T0)
+     return S
+ 
+ 
++def _lipsync(plan, actors, T0):
++    """<clip>/lipsync.json (written by the studio): {"actors": {name: [[t0, t1, face], ...]}} in clip seconds.
++    While a span covers the frame, its face (a path without .png) wins over the plan's; elsewhere nothing changes.
++    TS_LIPSYNC=0 ignores the file."""
++    lp = os.path.join(plan.clip, "lipsync.json")
++    if os.environ.get("TS_LIPSYNC") == "0" or not os.path.exists(lp):
++        return
++    spans = json.load(open(lp, encoding="utf8")).get("actors", {})
++    for name, a in actors.items():
++        sp = spans.get(name)
++        if sp:
++            a.face_at = lambda t, o=a.face_at, sp=sp: next((f for t0, t1, f in sp if t0 <= t + T0 < t1), None) or o(t)
++
++
+ def _blocked(S, t, others, samples=(0.05, 0.5)):
+     """True when another character stands between the camera and the shot's target (start or 0.5 s in)."""
+     for dt in samples:

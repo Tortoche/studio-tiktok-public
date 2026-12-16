@@ -1,0 +1,443 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const BRIDGE = readFileSync(new URL('./bridge.js', import.meta.url), 'utf8');
+const EDITOR = 'http://127.0.0.1:4792';
+
+/**
+ * The bridge in a film page of its own: the film's draws held until let go, and what it says to the editor. Its clock
+ * and its screen's refreshes are the test's: `refresh(ms)` moves the clock on and runs the frame callbacks waiting.
+ * `alone`: a web page on its own (the media pane's viewer), with no timeline in it: its own frame(t) draws.
+ * `duration` null: a page without one. `unplayed`: the videos its timeline could not play before the bridge listened.
+ * `broken`: a page whose script stopped before it set window.film. `fire(type, event)`: the page's window has an event.
+ * `behindWait`: the bridge's BEHIND_WAIT_MS, shorter for a test.
+ */
+function filmPage({ alone = false, duration = 10, unplayed = [], broken = false, behindWait = null } = {}) {
+  const listeners = new Map();
+  const said = [];
+  const drawn = [];
+  let now = 5000;
+  let frames = new Map();
+  let ids = 0;
+  /* each draw waits until the test lets it go; `exact`: the film's own frame (an export's), not the editor's watch;
+     `scrub`: asked as a drag's moment (the pages not open left out) */
+  const held = (t, play = null, exact = false, how = undefined) => new Promise((done) => drawn.push({ t, play, done, exact, scrub: Boolean(how?.scrub) }));
+  const window = {
+    addEventListener: (type, fn) => listeners.set(type, fn),
+    ...(broken ? {} : { film: { ...(duration == null ? {} : { duration }), width: 320, height: 180, ready: Promise.resolve(), frame: (t) => held(t, null, true) } }),
+    ...(alone ? {} : { __filmEditor: { watch: (t, play = null, how = undefined) => held(t, play, false, how), update: async () => true, unplayed: () => unplayed } }),
+  };
+  const parent = { postMessage: (m) => said.push(m) };
+  const performance = { now: () => now, timeOrigin: 1_700_000_000_000 };
+  const requestAnimationFrame = (fn) => { frames.set(++ids, fn); return ids; };
+  const cancelAnimationFrame = (id) => frames.delete(id);
+  const document = { readyState: 'loading' };
+  const warned = [];
+  const console = { warn: (...args) => warned.push(args) };
+  const source = behindWait == null ? BRIDGE : BRIDGE.replace(/const BEHIND_WAIT_MS = [\d_]+;/, `const BEHIND_WAIT_MS = ${behindWait};`);
+  runInNewContext(source.replaceAll('__EDITOR__', JSON.stringify(EDITOR)), { window, document, console, parent, location: { origin: 'http://localhost:4793' }, setTimeout, clearTimeout, Promise, performance, requestAnimationFrame, cancelAnimationFrame });
+  const fire = (type, event = {}) => {
+    if (type === 'load') document.readyState = 'complete';
+    listeners.get(type)?.(event);
+  };
+  const send = (data) => listeners.get('message')({ origin: EDITOR, data: { source: 'openfilm-studio', ...data } });
+  const settle = () => new Promise((r) => setTimeout(r, 10));
+  /** The screen refreshes `ms` from now: the frame callbacks waiting run, then the draws they start settle. */
+  const refresh = async (ms = 1000 / 60) => {
+    now += ms;
+    const due = [...frames.values()];
+    frames = new Map();
+    for (const fn of due) fn(now);
+    await settle();
+  };
+  return { send, said, drawn, settle, refresh, clock: () => now, window, fire, warned };
+}
+
+test('an error of the page\'s own once the film is up is not the film failing: the picture it draws stays', async () => {
+  /* said as the film failing, the editor kept the version before on screen for it, as if the change was taken back */
+  const page = filmPage();
+  page.fire('load');
+  await page.settle();
+  page.fire('error', { error: new Error('a font it asked for did not come') });
+  page.fire('unhandledrejection', { reason: new Error('a promise nobody waited on') });
+  await page.settle();
+  assert.equal(page.said.filter((m) => m.type === 'error').length, 0);
+  assert.equal(page.warned.length, 2);
+});
+
+test('a page whose script stopped before the film was set says why, a moment after it loaded', async () => {
+  const page = filmPage({ broken: true });
+  page.fire('error', { error: new Error('film is not defined') });
+  page.fire('load');
+  await page.settle();
+  assert.equal(page.said.filter((m) => m.type === 'error').length, 0, 'a module that awaits something may set it yet');
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.deepEqual(page.said.filter((m) => m.type === 'error').map((m) => m.message), ['film is not defined']);
+  /* the bridge looks for window.film until it comes: given one, the test's page stops looking */
+  page.window.film = { width: 1, height: 1, ready: Promise.resolve(), frame: async () => {} };
+  await page.settle();
+});
+
+test('a video the timeline could not play is told to the editor, those from before the bridge listened too', async () => {
+  const page = filmPage({ unplayed: ['media/a.mov'] });
+  await page.settle();
+  page.window.__filmEditor.undecoded('media/b.mp4');
+  assert.deepEqual(page.said.filter((m) => m.type === 'undecoded').map((m) => m.src), ['media/a.mov', 'media/b.mp4']);
+});
+
+test('scrubbing through cold pages draws each moment at once without loading them, until the final position is chosen', async () => {
+  const page = filmPage();
+  await page.settle();
+  const prepared = [];
+  page.window.__filmEditor.canScrub = (t) => t === 2;
+  page.window.__filmEditor.prepareSeekPages = (t) => { prepared.push(t); return null; };
+  page.send({ type: 'seek', t: 6, seq: 1, scrub: true });
+  page.send({ type: 'seek', t: 7, seq: 2, scrub: true });
+  await page.settle();
+  /* the drag's first moment is drawn as a drag's (what is there, its pages not opened); the one after waits for it */
+  assert.deepEqual(prepared, []);
+  assert.deepEqual(page.drawn.map((d) => [d.t, d.scrub]), [[6, true]]);
+  page.drawn[0].done();
+  await page.settle();
+  assert.deepEqual(page.drawn.map((d) => [d.t, d.scrub]), [[6, true], [7, true]]);
+  /* the position chosen: its pages are opened, and it is drawn whole without waiting for the drag's frame */
+  page.send({ type: 'seek', t: 2, seq: 3 });
+  await page.settle();
+  assert.deepEqual(prepared, [2]);
+  assert.deepEqual(page.drawn.map((d) => [d.t, d.scrub]), [[6, true], [7, true], [2, false]]);
+  page.drawn[2].done();
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => m.seq), [3]);
+});
+
+test('a drag that rests on a cold page has it opened there, and the moment drawn whole', async () => {
+  const page = filmPage();
+  await page.settle();
+  const prepared = [];
+  page.window.__filmEditor.canScrub = () => false;
+  page.window.__filmEditor.prepareSeekPages = (t) => { prepared.push(t); return null; };
+  page.send({ type: 'seek', t: 6, seq: 1, scrub: true });
+  await page.settle();
+  page.drawn[0].done();
+  await page.settle();
+  assert.deepEqual(prepared, [], 'not while the drag may still be moving');
+  await new Promise((r) => setTimeout(r, 160));
+  assert.deepEqual(prepared, [6]);
+  assert.deepEqual(page.drawn.map((d) => [d.t, d.scrub]), [[6, true], [6, false]]);
+  page.drawn[1].done();
+  await page.settle();
+  /* a drag that moved on before it rested opens nothing there */
+  page.send({ type: 'seek', t: 7, seq: 2, scrub: true });
+  await page.settle();
+  page.send({ type: 'seek', t: 8, seq: 3, scrub: true });
+  page.drawn[2].done();
+  await page.settle();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(prepared, [6]);
+});
+
+test('a drag\'s frame with a page left out does not keep a render of the moment from showing; a whole frame does', async () => {
+  const page = filmPage();
+  await page.settle();
+  const lookups = [];
+  /* a render has this stretch: the editor says the drag cannot be drawn whole, and looks the moment up in it */
+  page.window.__filmEditor.canScrub = () => false;
+  page.window.__filmEditor.showCachedSeek = (t, isCurrent) => new Promise((resolve) => lookups.push({ t, isCurrent, resolve }));
+  page.send({ type: 'seek', t: 4, seq: 1, scrub: true });
+  await page.settle();
+  assert.deepEqual(lookups.map((l) => l.t), [4]);
+  /* drawn at once without its page: said drawn, and the render may still take its place */
+  page.drawn[0].done('partial');
+  await page.settle();
+  assert.equal(page.said.some((m) => m.type === 'seeked' && m.seq === 1 && m.drawn === true), true);
+  assert.equal(lookups[0].isCurrent(), true, 'the render of the moment is still wanted');
+  /* the next moment drawn whole (its pages were open): no older picture goes over it */
+  page.send({ type: 'seek', t: 5, seq: 2, scrub: true });
+  await page.settle();
+  page.drawn[1].done(true);
+  await page.settle();
+  assert.equal(lookups[1].isCurrent(), false);
+});
+
+test('a drag can draw its own frame while a superseded playback frame is still pending', async () => {
+  const page = filmPage();
+  await page.settle();
+  page.send({ type: 'play', t: 0, at: page.clock(), rate: 1, fps: 30 });
+  await page.refresh();
+  assert.equal(page.drawn.length, 1);
+  assert.ok(page.drawn[0].play);
+  page.send({ type: 'seek', t: 5, seq: 1, scrub: true });
+  await page.settle();
+  assert.equal(page.drawn.at(-1).t, 5);
+  page.drawn.at(-1).done();
+  page.drawn[0].done();
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => [m.t, m.drawn]), [[5, true]]);
+});
+
+test('playback statistics count completed frames and report the current playback source', async () => {
+  const page = filmPage();
+  let rendered = true;
+  page.window.__filmEditor.rendering = () => rendered;
+  await page.settle();
+  page.send({ type: 'play', t: 0, at: page.clock(), rate: 1, fps: 30 });
+  await page.refresh();
+  page.drawn.at(-1).done(true);
+  await page.settle();
+  await page.refresh(40);
+  page.drawn.at(-1).done(false);
+  await page.settle();
+  rendered = false;
+  await page.refresh(1000);
+  const live = page.said.find((message) => message.type === 'played');
+  assert.equal(live.drawn, 1);
+  assert.ok(live.late > 0);
+  assert.equal(live.rendered, false);
+
+  page.drawn.at(-1).done(true);
+  await page.settle();
+  rendered = true;
+  await page.refresh();
+  page.drawn.at(-1).done(true);
+  await page.settle();
+  await page.refresh(1000);
+  assert.equal(page.said.filter((message) => message.type === 'played').at(-1).rendered, true);
+  page.drawn.at(-1).done(true);
+  page.send({ type: 'pause' });
+});
+
+test('a terminal still-frame failure is reported separately from a slow seek', async () => {
+  const page = filmPage();
+  await page.settle();
+  page.send({ type: 'seek', t: 3, seq: 1 });
+  await page.settle();
+  page.drawn[0].done(false);
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => [m.t, m.seekSeq, m.drawn, m.terminal]), [[3, 1, false, true]]);
+});
+
+test('a cached frame can answer a cold seek but cannot answer a superseded seek', async () => {
+  const page = filmPage();
+  await page.settle();
+  const cold = new Promise(() => {});
+  const lookups = [];
+  page.window.__filmEditor.prepareSeekPages = (t) => t > 2 ? cold : null;
+  page.window.__filmEditor.showCachedSeek = (t, isCurrent) => new Promise((resolve) => lookups.push({ t, isCurrent, resolve }));
+  page.send({ type: 'seek', t: 7, seq: 1 });
+  page.send({ type: 'seek', t: 6, seq: 2 });
+  assert.equal(lookups[0].isCurrent(), false);
+  assert.equal(lookups[1].isCurrent(), true);
+  lookups[0].resolve(true);
+  lookups[1].resolve(true);
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => [m.t, m.seekSeq, m.drawn]), [[6, 2, true]]);
+  page.send({ type: 'seek', t: 2, seq: 3 });
+  await page.settle();
+  page.drawn[0].done();
+  await page.settle();
+});
+
+test('an edit changed in place while the first moment is still drawing is drawn at that moment, not at 0 s', async () => {
+  const page = filmPage();
+  await page.settle();
+  page.send({ type: 'seek', t: 5, seq: 1 });
+  await page.settle();
+  assert.deepEqual(page.drawn.map((d) => d.t), [5]);
+  /* the film changes while 5 s is drawing */
+  await page.send({ type: 'update', film: {}, seq: 2 });
+  await page.settle();
+  page.drawn[0].done();
+  await page.settle();
+  assert.deepEqual(page.drawn.map((d) => d.t), [5, 5], 'drawn again where the playhead is');
+  page.drawn[1].done();
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => m.t), [5, 5]);
+});
+
+test('edits that come one after another while a moment is drawing: the draw that shows them says so under the last edit\'s seq', async () => {
+  const page = filmPage();
+  await page.settle();
+  page.send({ type: 'seek', t: 2, seq: 1, behind: true });
+  await page.settle();
+  /* two edits while 2 s is still drawing: the first queues a draw, the second finds it waiting */
+  await page.send({ type: 'update', film: {}, seq: 2 });
+  await page.settle();
+  await page.send({ type: 'update', film: {}, seq: 3 });
+  await page.settle();
+  page.drawn[0].done();
+  await page.settle();
+  page.drawn[1].done();
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => [m.t, m.seq]), [[2, 1], [2, 3]]);
+});
+
+test('a load of the film behind the picture shown says its first moment is drawn only once it is, however long that takes', async () => {
+  const page = filmPage();
+  await page.settle();
+  /* behind: the editor swaps it in at its first picture; a video's file still loading must not make that black */
+  page.send({ type: 'seek', t: 3, seq: 1, behind: true });
+  await new Promise((r) => setTimeout(r, 1300));
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked'), [], 'not let go after the second a shown frame is given');
+  /* drawn whole, as an exact frame is (its videos on screen, its pages drawn), not as a watcher's moment, which does
+     not wait for them: swapped in that way it came up white, then without its pages */
+  assert.equal(page.drawn[0].exact, true);
+  page.drawn[0].done();
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => m.t), [3]);
+  /* shown: a moment that does not come within a second is let go, so one stuck video cannot stop the picture */
+  page.send({ type: 'seek', t: 4, seq: 2 });
+  await new Promise((r) => setTimeout(r, 1300));
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => m.t), [3, 4]);
+  assert.equal(page.drawn[1].exact, false, 'shown, a moment is drawn for the person watching');
+});
+
+test('a load behind the picture of a page out of sight waits while nothing is drawn, and is shown once the page draws again', async () => {
+  /* the desktop app's tab behind the one in front draws nothing: its film's first frame neither (a video coming on
+     waits for the page to draw it). Counted on the clock, its load failed after 35 s, "did not draw its first frame in
+     time", and the tab came back to the version before under "this change could not be drawn" */
+  const page = filmPage({ behindWait: 300 });
+  await page.settle();
+  page.send({ type: 'seek', t: 3, seq: 1, behind: true, publish: true });
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.deepEqual(page.said.filter((m) => m.type === 'error' || m.type === 'seeked'), [], 'out of sight, no time passed for it');
+  /* in sight again: the page draws, and its first frame comes */
+  await page.refresh();
+  page.drawn[0].done();
+  await page.settle();
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => [m.t, m.drawn]), [[3, true]]);
+  assert.deepEqual(page.said.filter((m) => m.type === 'error'), []);
+});
+
+test('a load behind the picture whose first frame never comes while the page draws fails once it has been drawn that long', async () => {
+  const page = filmPage({ behindWait: 300 });
+  await page.settle();
+  page.send({ type: 'seek', t: 3, seq: 1, behind: true, publish: true });
+  for (let i = 0; i < 12 && !page.said.some((m) => m.type === 'error'); i++) {
+    await page.refresh();
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.deepEqual(page.said.filter((m) => m.type === 'error').map((m) => m.message), ['The new film did not draw its first frame in time.']);
+});
+
+test('a load shown over the one it replaces says when it is on screen: two refreshes on', async () => {
+  const page = filmPage();
+  await page.settle();
+  page.send({ type: 'shown' });
+  await page.refresh();
+  assert.deepEqual(page.said.filter((m) => m.type === 'painted'), [], 'the first refresh draws it');
+  await page.refresh();
+  assert.deepEqual(page.said.filter((m) => m.type === 'painted').map((m) => m.type), ['painted']);
+});
+
+test('playing, the film draws its own frames from the line it was given, each frame of its rate once, a refresh ahead', async () => {
+  const page = filmPage();
+  await page.settle();
+  /* film second 2 at the page's 5000 ms, at 1x, a 30 fps film, on a 60 Hz screen */
+  page.send({ type: 'play', t: 2, at: page.clock(), rate: 1, fps: 30 });
+  for (let i = 0; i < 6; i++) {
+    await page.refresh();
+    page.drawn.at(-1)?.done();
+  }
+  await page.settle();
+  const ts = page.drawn.map((d) => Math.round(d.t * 30));
+  assert.deepEqual(ts, [...new Set(ts)], 'no frame drawn twice');
+  assert.ok(ts.every((f, i) => i === 0 || f === ts[i - 1] + 1), `one frame after another: ${ts}`);
+  /* each frame is where the film will be as it reaches the screen; its videos keep to where it is now */
+  const last = page.drawn.at(-1);
+  assert.ok(last.play && last.play.rate === 1 && last.play.now < last.t + 1 / 30 && last.play.now > 2, JSON.stringify(last.play));
+  /* a still moment stops it: no frame after it */
+  page.send({ type: 'seek', t: 7, seq: 1 });
+  await page.settle();
+  page.drawn.at(-1).done();
+  const before = page.drawn.length;
+  await page.refresh();
+  await page.refresh();
+  assert.equal(page.drawn.length, before);
+  assert.equal(page.drawn.at(-1).t, 7);
+  assert.equal(page.drawn.at(-1).play, null);
+});
+
+test('playing, a frame still drawing when the screen refreshes is let finish, and the next one drawn is where the film is then', async () => {
+  const page = filmPage();
+  await page.settle();
+  page.send({ type: 'play', t: 0, at: page.clock(), rate: 1, fps: 60 });
+  await page.refresh();
+  assert.equal(page.drawn.length, 1);
+  /* four refreshes while the first frame draws: nothing queued behind it */
+  for (let i = 0; i < 4; i++) await page.refresh();
+  assert.equal(page.drawn.length, 1);
+  page.drawn[0].done();
+  await page.settle();
+  await page.refresh();
+  assert.equal(page.drawn.length, 2);
+  assert.ok(page.drawn[1].t - page.drawn[0].t > 4 / 60, 'the frames between were dropped, not drawn late');
+  /* the editor hears how it went: frames the screen got late */
+  page.drawn[1].done();
+  await page.settle();
+  page.send({ type: 'seek', t: 1, seq: 1 });
+  await page.settle();
+  const played = page.said.filter((m) => m.type === 'played');
+  assert.ok(played.length && played.reduce((n, m) => n + m.late, 0) >= 3, JSON.stringify(played));
+});
+
+test('the film\'s clock is read with a ping, and an edit while playing is drawn by the next frame, not as a still', async () => {
+  const page = filmPage();
+  await page.settle();
+  page.send({ type: 'clock', ping: 123 });
+  assert.deepEqual(page.said.filter((m) => m.type === 'clock').map((m) => ({ ...m })), [{ source: 'openfilm-film', type: 'clock', ping: 123, now: page.clock() }]);
+  assert.equal(page.said.find((m) => m.type === 'ready').origin, 1_700_000_000_000, 'where its clock starts, said as it is ready');
+  page.send({ type: 'play', t: 1, at: page.clock(), rate: 1, fps: 30 });
+  await page.refresh();
+  page.drawn[0].done();
+  await page.settle();
+  await page.send({ type: 'update', film: {}, seq: 2 });
+  await page.settle();
+  assert.ok(page.drawn.every((d) => d.play), 'no still moment drawn for it');
+  await page.refresh();
+  assert.equal(page.drawn.length, 2, 'the next frame is drawn, the film as it is now');
+});
+
+test('a web page on its own plays from the line too, drawn by its own frame(t): each frame of the rate once, never past its end, until a seek', async () => {
+  /* 0.2 s long at 30 fps: its frames up to the last one before its end */
+  const page = filmPage({ alone: true, duration: 0.2 });
+  await page.settle();
+  page.send({ type: 'play', t: 0, at: page.clock(), rate: 1, fps: 30 });
+  for (let i = 0; i < 20; i++) {
+    await page.refresh();
+    page.drawn.at(-1)?.done();
+  }
+  await page.settle();
+  assert.deepEqual(page.drawn.map((d) => Math.round(d.t * 30)), [1, 2, 3, 4, 5], 'a refresh ahead, each frame once, none past its end');
+  assert.ok(page.drawn.every((d) => Math.abs(d.t * 30 - Math.round(d.t * 30)) < 1e-6), 'on the frame grid');
+  /* a still moment stops it: drawn, and no frame after it */
+  page.send({ type: 'seek', t: 0.1, seq: 1 });
+  await page.settle();
+  page.drawn.at(-1).done();
+  await page.settle();
+  await page.refresh();
+  await page.refresh();
+  assert.deepEqual(page.drawn.slice(5).map((d) => d.t), [0.1]);
+  assert.deepEqual(page.said.filter((m) => m.type === 'seeked').map((m) => m.t), [0.1]);
+
+  /* a page without a duration has no end of its own: it plays on until the viewer stops it */
+  const endless = filmPage({ alone: true, duration: null });
+  await endless.settle();
+  endless.send({ type: 'play', t: 0, at: endless.clock(), rate: 1, fps: 30 });
+  for (let i = 0; i < 20; i++) {
+    await endless.refresh();
+    endless.drawn.at(-1)?.done();
+  }
+  await endless.settle();
+  assert.equal(Math.round(endless.drawn.at(-1).t * 30), 10, 'a third of a second in, a refresh ahead');
+});
+
+test('a film loaded behind the picture is waited for longer than the film waits for a page\'s pictures and fonts, or a video', () => {
+  /* the film settles one that never comes (a page drawn without it, a video named in its error); waited for less, a
+     blocked web font failed the update first, "did not draw its first frame in time", and Export was refused */
+  const ms = (text, name) => Number(new RegExp(`const ${name} = ([\\d_]+);`).exec(text)?.[1].replaceAll('_', ''));
+  const timeline = readFileSync(new URL('../lib/timeline.mjs', import.meta.url), 'utf8');
+  const behind = ms(BRIDGE, 'BEHIND_WAIT_MS');
+  assert.ok(behind > ms(timeline, 'PAGE_LOAD_MS') && behind > ms(timeline, 'LOAD_MS'), `${behind} ms`);
+});
