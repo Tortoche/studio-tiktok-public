@@ -1083,6 +1083,7 @@ async function pageRefs() {
 
 // ---------------------------------------------------------------- routing
 async function route() {
+  const turn = (route.turn = (route.turn || 0) + 1);
   watched.get('current')?.(); watched.delete('current');
   const [path, query] = (location.hash.slice(1) || 'nouveau').split('?');
   const [page, arg] = path.split('/');
@@ -1104,7 +1105,8 @@ async function route() {
     else if (page === 'calendrier') await pageCalendar(params);
     else if (page === 'tache') await pageJob(arg);
     else await pageNew(params);
-  } catch (err) { view.innerHTML = `<p class="empty">Erreur : ${esc(err.message)}</p>`; }
+  // a page left before it finished loading fails late: its error must not cover the page shown now
+  } catch (err) { if (turn === route.turn) view.innerHTML = `<p class="empty">Erreur : ${esc(err.message)}</p>`; }
   view.focus({ preventScroll: true });
 }
 addEventListener('hashchange', route);

@@ -31,4 +31,8 @@ assert P.scan({"openfilm/t.mjs": b"'sk-" + b"b2" * 12 + b"'"}, [], allow)  # ano
 assert not P.exported("CLAUDE.md") and not P.exported("docs/relais.md") and P.exported("docs/connexions.md")
 own = {"studio/setup/" + n: open(P.os.path.join(P.HERE, n), "rb").read() for n in ("publier_public.py", "test_publier.py")}
 assert not P.scan(own, []), P.scan(own, [])  # the scanner and its test pass their own scan
+# the public copy carries the studio's own logo where the app's icon is read from
+tree, files = P.export("HEAD")
+assert files[P.ICON] == files[P.LOGO]
+assert P.git("rev-parse", tree + ":" + P.ICON) == P.git("rev-parse", "HEAD:" + P.LOGO)
 print("ok")

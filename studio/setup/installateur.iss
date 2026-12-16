@@ -16,6 +16,9 @@ SolidCompression=yes
 WizardStyle=modern
 ChangesEnvironment=yes
 UninstallDisplayName=Studio TikTok
+; the app's icon (the public export swaps it, see publier_public.py): also the icon of the uninstaller
+SetupIconFile={#Src}\studio\app\public\icon.ico
+UninstallDisplayIcon={app}\studio\app\public\icon.ico
 
 [Languages]
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
@@ -28,12 +31,16 @@ Name: "desktopicon"; Description: "Raccourci sur le bureau"
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Studio TikTok"; Filename: "{app}\Studio TikTok.cmd"; WorkingDir: "{app}"
-Name: "{autoprograms}\Studio TikTok - compléter l'installation"; Filename: "powershell.exe"; Parameters: "{code:Commande} -Pause"; WorkingDir: "{app}"
-Name: "{autodesktop}\Studio TikTok"; Filename: "{app}\Studio TikTok.cmd"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\Studio TikTok"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\studio\app\lancer.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\studio\app\public\icon.ico"
+Name: "{autoprograms}\Arrêter Studio TikTok"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\studio\app\arreter.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\studio\app\public\icon.ico"
+Name: "{autoprograms}\Studio TikTok - compléter l'installation"; Filename: "powershell.exe"; Parameters: "{code:Commande} -Pause"; WorkingDir: "{app}"; IconFilename: "{app}\studio\app\public\icon.ico"
+Name: "{autodesktop}\Studio TikTok"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\studio\app\lancer.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\studio\app\public\icon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Studio TikTok.cmd"; WorkingDir: "{app}"; Description: "Lancer le Studio TikTok"; Flags: postinstall shellexec nowait skipifsilent unchecked
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\studio\app\lancer.vbs"""; WorkingDir: "{app}"; Description: "Lancer le Studio TikTok"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\studio\app\arreter.vbs"" /silencieux"; RunOnceId: "Arreter"
 
 [UninstallDelete]
 ; what the install steps created inside the app; the data folder is never listed here

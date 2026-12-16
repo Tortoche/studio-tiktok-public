@@ -7,6 +7,14 @@
 #   install.ps1 -Etat [-Maj]            état en JSON, sans rien changer (-Maj : cherche les mises à jour)
 param([switch]$Oui, [switch]$Etat, [switch]$Maj, [switch]$Forcer, [switch]$Pause, [switch]$Raccourci,
   [string]$Composants = '', [string]$Optionnels = '')
+# StudioTikTok-Setup.exe is 32-bit, so is the PowerShell it starts: there $env:ProgramFiles is "(x86)" and Blender is not found
+if (-not [Environment]::Is64BitProcess -and [Environment]::Is64BitOperatingSystem) {
+  $suite = @(foreach ($p in $PSBoundParameters.GetEnumerator()) {
+    if ($p.Value -is [switch]) { if ($p.Value) { "-$($p.Key)" } } elseif ($p.Value) { "-$($p.Key)"; $p.Value }
+  })
+  & "$env:SystemRoot\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath @suite
+  exit $LASTEXITCODE
+}
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -63,6 +71,8 @@ function Installe($c) {
 }
 
 function Verifie($what) { if ($LASTEXITCODE -ne 0) { throw "$what a échoué (code $LASTEXITCODE)." } }
+# PowerShell 5.1 leaves a program's own output out of the journal unless it goes through the pipeline
+function Journalise([scriptblock]$commande) { $ErrorActionPreference = 'Continue'; & $commande 2>&1 | ForEach-Object { "$_" } | Out-Host }
 
 function Installer1($c, [bool]$deja) {
   switch ($c.type) {
@@ -70,18 +80,24 @@ function Installer1($c, [bool]$deja) {
       if (-not (Has winget)) { throw "winget est absent : installe « App Installer » depuis le Microsoft Store, puis relance." }
       $verbe = if ($deja) { 'upgrade' } else { 'install' }
       winget $verbe -e --id $c.paquet --accept-source-agreements --accept-package-agreements --silent
-      Verifie "winget $verbe"
+      # already there with nothing newer (0x8A15002B, 0x8A150061) is not a failure; Installe is checked after
+      if (@(-1978335189, -1978335135) -notcontains $LASTEXITCODE) { Verifie "winget $verbe" }
     }
-    'npm' { npm install -g "$($c.paquet)@latest"; Verifie 'npm' }
+    'npm' { Journalise { npm install -g "$($c.paquet)@latest" }; Verifie 'npm' }
     'pip' {
       if (-not (Test-Path (VenvPy))) { throw "le moteur 3D n'est pas installé (composant « moteur »)." }
-      & (VenvPy) -m pip install -U $c.paquet; Verifie 'pip'
+      Journalise { & (VenvPy) -m pip install -U $c.paquet }; Verifie 'pip'
     }
     default {
       switch ($c.id) {
-        'openfilm' { pnpm --dir openfilm install; Verifie 'pnpm install' }
-        'chromium' { pnpm --dir openfilm --filter openfilm exec playwright-core install chromium-headless-shell; Verifie 'playwright' }
-        'moteur' { python engine/setup.py --fix; Verifie 'engine/setup.py' }
+        'openfilm' {
+          Journalise { pnpm --dir openfilm install }
+          # a locked file (antivirus, indexer) makes pnpm stop halfway: the second run finishes from its store
+          foreach ($attente in 10, 30) { if ($LASTEXITCODE -ne 0) { Write-Host 'Nouvel essai...'; Start-Sleep $attente; Journalise { pnpm --dir openfilm install } } }
+          Verifie 'pnpm install'
+        }
+        'chromium' { Journalise { pnpm --dir openfilm --filter openfilm exec playwright-core install chromium-headless-shell }; Verifie 'playwright' }
+        'moteur' { Journalise { python engine/setup.py --fix }; Verifie 'engine/setup.py' }
         'banques' { python studio/assets/fetch_polyhaven.py; Verifie 'fetch_polyhaven.py' }
         'kokoro' {
           Push-Location (Dossiers).TS
@@ -96,7 +112,10 @@ function Installer1($c, [bool]$deja) {
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
           $ProgressPreference = 'SilentlyContinue'
           Invoke-WebRequest "https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v$v/Rhubarb-Lip-Sync-$v-Windows.zip" -OutFile $zip -UseBasicParsing
-          Expand-Archive $zip $outils -Force
+          # Windows' own tar, not Expand-Archive: that one fails here when PowerShell 7 module paths are inherited
+          New-Item -ItemType Directory -Force $outils | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $outils
+          if ($LASTEXITCODE -ne 0) { throw "extraction de Rhubarb échouée (code $LASTEXITCODE)" }
           Remove-Item $zip
         }
       }
@@ -177,7 +196,9 @@ foreach ($c in $choix) {
 if ($Raccourci) {
   $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Studio TikTok.lnk'
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-  $s.TargetPath = Join-Path $Repo 'Studio TikTok.cmd'
+  $s.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'
+  $s.Arguments = '"' + (Join-Path $Repo 'studio\app\lancer.vbs') + '"'
+  $s.IconLocation = Join-Path $Repo 'studio\app\public\icon.ico'
   $s.WorkingDirectory = $Repo
   $s.Save()
 }

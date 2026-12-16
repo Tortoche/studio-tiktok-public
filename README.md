@@ -43,6 +43,11 @@ clique « Informations complémentaires » puis « Exécuter quand même », seu
 Reconstruire l'exe (dans `dist/`) : `winget install -e --id JRSoftware.InnoSetup`, puis `pnpm exe`.
 La liste de tout ce qu'il faut : [docs/dependances.md](docs/dependances.md).
 
+**Lancer** : menu Démarrer (ou bureau) › « Studio TikTok ». Pas de console noire : la fenêtre de l'application s'ouvre
+(Edge ou Chrome, sinon le navigateur par défaut). Fermer la fenêtre ne coupe pas le studio : « Arrêter Studio TikTok »
+le fait. En cas d'échec, un message donne le journal (`<données>\journaux\studio.log`). Sans OpenFilm (installation en
+échec), l'accueil s'ouvre quand même ; seul l'éditeur manque.
+
 ## Installer sur un PC Windows depuis le dossier (5 étapes)
 
 1. Récupère le dossier du studio : `git clone` (ou le .zip d'une release), où tu veux.
@@ -80,7 +85,9 @@ Sans clé ElevenLabs, la voix gratuite Microsoft (française) est utilisée.
 
 - **[OpenFilm](https://github.com/openfilm/openfilm)** (licence MIT) : éditeur vidéo et format de film.
   Licence et notices dans `openfilm/LICENSE` et `openfilm/THIRD_PARTY_NOTICES.md`. OpenFilm est une marque de
-  ses auteurs (`openfilm/TRADEMARK.md`) ; ce projet n'est ni affilié ni approuvé par eux.
+  ses auteurs (`openfilm/TRADEMARK.md`) ; ce projet n'est ni affilié ni approuvé par eux. Dans le dépôt public, l'icône de
+  l'application (`studio/app/public/icon.ico`) est un logo original du studio ; le logo d'OpenFilm de la version de
+  travail n'y est pas publié.
 - **[Town Story Engine](https://github.com/CocajolaOffical/town-story-engine)** (licence MIT) : personnages,
   décors, animation et rendu Blender.
 - **[Poly Haven](https://polyhaven.com)** (CC0) : textures, ciels et objets des banques gratuites.

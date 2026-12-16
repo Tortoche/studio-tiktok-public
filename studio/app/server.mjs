@@ -25,7 +25,7 @@ const CLIPS = join(TS, 'bounce', 'clips');
 const OPENFILM = join(REPO, 'openfilm', 'packages', 'openfilm');
 const MODES = { court: '61 à 90 s', moyen: '91 s à 3 min', long: '3 à 8 min' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
-  '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg',
+  '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.mp3': 'audio/mpeg',
   '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.webm': 'video/webm', '.mov': 'video/quicktime' };
 
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
@@ -746,6 +746,7 @@ async function googleCallback(url) {
 function openInEditor(rel) {
   const dir = inside(PROJECTS, rel);
   if (!dir || !existsSync(join(dir, 'film.html'))) throw new Error('Projet introuvable.');
+  if (!existsSync(join(REPO, 'openfilm', 'node_modules', '.modules.yaml'))) throw new Error("OpenFilm n'est pas installé : installe-le depuis la page Connexions, puis relance le studio.");
   const dev = join(OPENFILM, '.dev', 'bin', WIN ? 'openfilm.cmd' : 'openfilm');
   // the page opens the address itself: OpenFilm must not open a second browser
   const opts = { encoding: 'utf8', timeout: 60000, env: { ...process.env, OPENFILM_NO_BROWSER: '1' } };

@@ -3,6 +3,7 @@
 Exported: the files tracked on the local branch main (so no history, keys.env or projects), minus CLAUDE.md and the
 internal docs. Every exported file and its name are scanned first. The personal words to refuse are read from a file
 outside the repo (DENY below), one per line; without it nothing is pushed. --verifier: export and scan only.
+The app's icon is the OpenFilm logo here: the public copy gets LOGO at the same path instead.
 openfilm/ holds made-up test values: publier_autorise.txt allows each one by file and fingerprint, nothing else.
 """
 import hashlib
@@ -21,6 +22,7 @@ AUTHOR = ("Tortoche", "105551741+Tortoche@users.noreply.github.com")
 DENY = os.path.join(os.path.expanduser("~"), "Documents", "studio-relais", "publier-deny.txt")
 ALLOW = os.path.join(HERE, "publier_autorise.txt")
 KEPT_DOCS = {"docs/connexions.md"}
+ICON, LOGO = "studio/app/public/icon.ico", "studio/setup/logo_public.ico"
 
 B = r"(?<![A-Za-z0-9_+/-])"  # a key starts a word: not the middle of a slug or of base64 data
 PATTERNS = {
@@ -80,6 +82,8 @@ def export(ref="main"):
     """(tree id, {path: bytes}) of what would be published: the tree is exactly the scanned files."""
     entries = [e for e in git("ls-tree", "-r", "-z", "--full-tree", ref).split(b"\0") if e]
     kept = [e for e in entries if exported(e.split(b"\t", 1)[1].decode())]
+    logo = git("rev-parse", "%s:%s" % (ref, LOGO)).strip()  # missing: stop, never publish the other one
+    kept = [b"100644 blob %s\t%s" % (logo, ICON.encode()) if e.endswith(b"\t" + ICON.encode()) else e for e in kept]
     with tempfile.TemporaryDirectory() as tmp:
         index = os.path.join(tmp, "index")
         git("update-index", "-z", "--index-info", data=b"".join(e + b"\0" for e in kept), GIT_INDEX_FILE=index)

@@ -27,6 +27,38 @@ class Embarque(unittest.TestCase):
         self.assertIn("unchecked", next(line for line in t.splitlines() if "c_whisper" in line))
 
 
+SYSTEM = os.environ.get("SystemRoot", "")
+PS64 = os.path.join(SYSTEM, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+PS32 = os.path.join(SYSTEM, "SysWOW64", "WindowsPowerShell", "v1.0", "powershell.exe")
+
+
+@unittest.skipUnless(os.path.exists(PS32), "64-bit Windows only")
+class Script(unittest.TestCase):
+    def lancer(self, ps, script, *args, **env):
+        return subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, *args],
+                              env=dict(os.environ, **env), capture_output=True, encoding="utf-8", errors="replace",
+                              timeout=300)
+
+    def test_32_bit_setup_sees_the_same_components(self):
+        script = os.path.join(HERE, "install.ps1")
+        a, b = (self.lancer(ps, script, "-Etat") for ps in (PS64, PS32))
+        self.assertEqual(json.loads(b.stdout), json.loads(a.stdout), b.stderr)
+
+    def test_winget_nothing_newer_is_not_a_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for p in ("studio/setup/install.ps1", "studio/pipeline/paths.py"):
+                os.makedirs(os.path.dirname(os.path.join(tmp, p)), exist_ok=True)
+                shutil.copy(os.path.join(REPO, p), os.path.join(tmp, p))
+            # a made-up package: should the fake winget be missed, the real one finds nothing to touch
+            with open(os.path.join(tmp, "studio/setup/composants.json"), "w") as f:
+                json.dump([{"id": "git", "nom": "Faux", "niveau": "obligatoire", "type": "winget", "paquet": "Faux.Paquet"}], f)
+            with open(os.path.join(tmp, "winget.cmd"), "w") as f:
+                f.write("@exit /b -1978335189\n")
+            r = self.lancer(PS32, os.path.join(tmp, "studio/setup/install.ps1"), "-Oui", "-Composants", "git", "-Forcer",
+                            PATH=tmp + os.pathsep + os.environ["PATH"], STUDIO_DATA=os.path.join(tmp, "data"))
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 class DossierChoisi(unittest.TestCase):
     """A copy of the two path modules in a throwaway app, with and without the installer's marker."""
 
