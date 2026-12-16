@@ -14,6 +14,7 @@
     "test": "python studio/pipeline/test_studio.py",
     "doctor": "node studio/setup/doctor.mjs",
     "publier-public": "python studio/setup/publier_public.py",
+    "exe": "python studio/setup/construire_exe.py",
     "backup": "node studio/app/backup.mjs",
     "backup:install": "node studio/app/backup.mjs install"
   }

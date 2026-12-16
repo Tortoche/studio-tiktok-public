@@ -18,9 +18,12 @@ from paths import TS as DIR  # noqa: E402  (the same folders on every computer)
 import patching  # noqa: E402
 PY = os.path.join(DIR, ".venv", "Scripts" if os.name == "nt" else "bin", "python")
 
-if not os.path.isdir(DIR):  # that version only, without its history
-    os.makedirs(DIR)
-    for cmd in (["init", "-q"], ["remote", "add", "origin", URL], ["fetch", "-q", "--depth", "1", "origin", COMMIT], ["checkout", "-q", "FETCH_HEAD"]):
+# that version only, without its history; a download that stopped half way is taken up again
+if not os.path.exists(os.path.join(DIR, "requirements.txt")):
+    os.makedirs(DIR, exist_ok=True)
+    subprocess.run(["git", "init", "-q"], cwd=DIR, check=True)
+    subprocess.run(["git", "remote", "add", "origin", URL], cwd=DIR, capture_output=True)  # already there on a retry
+    for cmd in (["fetch", "-q", "--depth", "1", "origin", COMMIT], ["checkout", "-q", "FETCH_HEAD"]):
         subprocess.run(["git"] + cmd, cwd=DIR, check=True)
 if not os.path.exists(PY) and not os.path.exists(PY + ".exe"):
     subprocess.run([sys.executable, "-m", "venv", os.path.join(DIR, ".venv")], check=True)

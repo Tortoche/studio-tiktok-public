@@ -1,7 +1,7 @@
 // Studio TikTok home: a local page (127.0.0.1 only) over the pipeline, the library and the cast.
 //   node studio/app/server.mjs            http://127.0.0.1:4850
 // No dependency. Jobs (videos, characters) are child processes; their state is kept in memory.
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
@@ -118,6 +118,7 @@ function cast() {
 // ---------------------------------------------------------------- jobs
 const jobs = new Map();
 const STEPS = {
+  composant: [['installation', 'Installation']],
   video: [['script', 'Script'], ['voix', 'Voix'], ['scene', 'Mise en scène'], ['rythme', 'Rythme'], ['score', 'Score et auto-correction'], ['rendu', 'Rendu Blender 1080×1920'], ['montage', 'Projet de montage']],
   character: [['design', 'Conception'], ['build', 'Fabrication du personnage'], ['picture', 'Aperçu']],
   retouche: [['retouche', 'Retouche de la scène'], ['rendu', 'Rendu de cette scène seulement'], ['montage', 'Projet de montage']],
@@ -133,7 +134,22 @@ const STEPS = {
 };
 const REPORTS = ['retouche', 'miniature', 'refs', 'score', 'style', 'traduire', 'format', 'qc'];  // jobs that print "1/3 …" and end on a project
 const USAGE = join(DATA, 'usage.jsonl');
-const SIDE = new Set(['character', 'style', 'sauvegarde', 'restauration']);  // jobs that do not hold the GPU: the queue goes on
+// Connexions › Composants: the installer's own script and fixed list, nothing else can be installed
+const SETUP = join(REPO, 'studio', 'setup', 'install.ps1');
+const COMPOSANTS = JSON.parse(readFileSync(join(REPO, 'studio', 'setup', 'composants.json'), 'utf8'));
+const PS = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', SETUP];
+const composants = (maj) => new Promise((done, fail) => {
+  if (!WIN) return done([]);
+  execFile(PS[0], [...PS.slice(1), '-Etat', ...(maj ? ['-Maj'] : [])], { windowsHide: true, timeout: 180000 },
+    (e, out) => { try { done(JSON.parse(out)); } catch { fail(e || new Error('état des composants illisible')); } });
+});
+function installComposant(b) {
+  const c = COMPOSANTS.find((x) => x.id === b.id);
+  if (!c) throw new Error('composant inconnu');
+  if ([...jobs.values()].some((j) => j.kind === 'composant' && j.state === 'running')) throw new Error('une installation est déjà en cours');
+  return startJob('composant', [...PS, '-Oui', '-Composants', c.id, ...(b.maj === true ? ['-Forcer'] : [])], { name: c.nom });
+}
+const SIDE = new Set(['character', 'style', 'sauvegarde', 'restauration', 'composant']);  // jobs that do not hold the GPU: the queue goes on
 
 function startJob(kind, args, meta) {
   const id = Math.random().toString(36).slice(2, 10);
@@ -842,6 +858,7 @@ const server = createServer(async (req, res) => {
       if (p.startsWith('/refs/')) return sendFile(req, res, inside(REFS, p.slice(6)));
       if (p === '/api/inspiration') { const id = slug(url.searchParams.get('id') || ''); return id && existsSync(join(INSP, id)) ? send(res, 200, inspView(id)) : send(res, 404, { error: 'Inspiration introuvable.' }); }
       if (p === '/api/accounts') return send(res, 200, await accountsStatus());
+      if (p === '/api/composants') return send(res, 200, await composants(url.searchParams.get('maj') === '1'));
       if (p === '/oauth/google') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(await googleCallback(url)); }
       if (p === '/api/stats') return send(res, 200, await stats());
       if (p === '/api/publish/status') return send(res, 200, { configured: postiz.configured(postiz.readKeys(KEYS)) });
@@ -869,6 +886,7 @@ const server = createServer(async (req, res) => {
       if (p === '/api/queue') { queue.add(QUEUE, b); queueTick(); return send(res, 200, queueView()); }
       if (p === '/api/queue/change') { queue.change(QUEUE, String(b.id || ''), String(b.action || '')); return send(res, 200, queueView()); }
       if (p === '/api/backup') return send(res, 200, jobView(startBackup()));
+      if (p === '/api/composants') return send(res, 200, jobView(installComposant(b)));
       if (p === '/api/backup/restore') return send(res, 200, jobView(startRestore(b)));
       if (p === '/api/reglages') return send(res, 200, setReglages(b));
       if (p === '/api/hooks') return send(res, 200, await hooks(b));

@@ -29,7 +29,21 @@ Un projet vidéo est un dossier `projets/<nom>/` : `film.html` (une piste de cli
 bout à bout), `audio/voix.wav` et `audio/fond.wav` (pistes continues), `captions.vtt` (sous-titres mot à mot)
 et `export.mp4` (la vidéo finale).
 
-## Installer sur un PC Windows (5 étapes)
+## Installer avec StudioTikTok-Setup.exe
+
+Lance `StudioTikTok-Setup.exe`, choisis le dossier du programme et le dossier de données (moteur, banques, réglages,
+vidéos), puis les composants facultatifs. Il installe ce qui manque depuis les sources officielles (winget, pip, npm) ;
+la fenêtre bleue montre la progression et le dernier écran fait le bilan (journal :
+`<données>\journaux\installation.log`). En cas d'échec : menu Démarrer › « Studio TikTok - compléter
+l'installation ». La désinstallation garde les données et demande avant de les supprimer.
+
+**Avertissement Windows SmartScreen** : l'exe n'est pas signé. Windows affiche « Windows a protégé votre ordinateur » :
+clique « Informations complémentaires » puis « Exécuter quand même », seulement si le fichier vient de ce dépôt.
+
+Reconstruire l'exe (dans `dist/`) : `winget install -e --id JRSoftware.InnoSetup`, puis `pnpm exe`.
+La liste de tout ce qu'il faut : [docs/dependances.md](docs/dependances.md).
+
+## Installer sur un PC Windows depuis le dossier (5 étapes)
 
 1. Récupère le dossier du studio : `git clone` (ou le .zip d'une release), où tu veux.
 2. Double-clique **Installer.cmd**. Il installe ce qui manque avec winget (Git, Node.js, Python, FFmpeg, Blender), puis

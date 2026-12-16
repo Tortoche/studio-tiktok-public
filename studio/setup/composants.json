@@ -1,0 +1,20 @@
+[
+  {"id": "vcredist", "nom": "Visual C++ Redistributable (x64)", "niveau": "obligatoire", "type": "winget", "paquet": "Microsoft.VCRedist.2015+.x64"},
+  {"id": "git", "nom": "Git", "niveau": "obligatoire", "type": "winget", "paquet": "Git.Git"},
+  {"id": "node", "nom": "Node.js 22 ou plus", "niveau": "obligatoire", "type": "winget", "paquet": "OpenJS.NodeJS.LTS"},
+  {"id": "python", "nom": "Python 3.12", "niveau": "obligatoire", "type": "winget", "paquet": "Python.Python.3.12"},
+  {"id": "ffmpeg", "nom": "FFmpeg et FFprobe", "niveau": "obligatoire", "type": "winget", "paquet": "Gyan.FFmpeg"},
+  {"id": "blender", "nom": "Blender 5.1 ou plus", "niveau": "obligatoire", "type": "winget", "paquet": "BlenderFoundation.Blender"},
+  {"id": "pnpm", "nom": "pnpm", "niveau": "obligatoire", "type": "npm", "paquet": "pnpm"},
+  {"id": "claude", "nom": "Claude Code", "niveau": "obligatoire", "type": "npm", "paquet": "@anthropic-ai/claude-code"},
+  {"id": "openfilm", "nom": "OpenFilm (éditeur et montage)", "niveau": "obligatoire", "type": "etape"},
+  {"id": "chromium", "nom": "Chromium du montage (Playwright)", "niveau": "obligatoire", "type": "etape"},
+  {"id": "moteur", "nom": "Moteur 3D, correctifs et paquets Python", "niveau": "obligatoire", "type": "etape"},
+  {"id": "banques", "nom": "Banques gratuites Poly Haven (CC0)", "niveau": "obligatoire", "type": "etape"},
+  {"id": "ytdlp", "nom": "yt-dlp (Inspiration par lien)", "niveau": "leger", "type": "pip", "paquet": "yt-dlp", "module": "yt_dlp"},
+  {"id": "librosa", "nom": "librosa (rythme de la musique)", "niveau": "leger", "type": "pip", "paquet": "librosa", "module": "librosa"},
+  {"id": "rhubarb", "nom": "Rhubarb Lip Sync (bouches)", "niveau": "leger", "type": "etape"},
+  {"id": "ssh", "nom": "Client SSH (sauvegarde)", "niveau": "leger", "type": "winget", "paquet": "Microsoft.OpenSSH.Preview"},
+  {"id": "whisper", "nom": "faster-whisper (transcrire une référence)", "niveau": "lourd", "type": "pip", "paquet": "faster-whisper", "module": "faster_whisper"},
+  {"id": "kokoro", "nom": "Kokoro (voix gratuite hors ligne)", "niveau": "lourd", "type": "etape"}
+]

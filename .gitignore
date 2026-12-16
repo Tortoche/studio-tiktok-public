@@ -25,6 +25,10 @@ renders/
 # Town Story Engine is installed beside the repo, or here by scripts/setup-engine.py
 engine/town-story-engine/
 
+# written by StudioTikTok-Setup.exe, and the exe it is built into
+dossier-donnees.txt
+dist/
+
 # restored backups (pnpm backup restore, or the home page)
 restauration-*/
 

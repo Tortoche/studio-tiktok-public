@@ -984,7 +984,9 @@ async function pageAccounts(note) {
 
   <section class="panel acc"><h2>TikTok <span class="state">Publication par Postiz</span></h2>
     <p class="sub">La publication et les stats TikTok passent par Postiz. Lire les commentaires TikTok demande un compte TikTok Business et l'accès à son API : <a href="https://business-api.tiktok.com/portal" target="_blank" rel="noopener">en savoir plus</a>.</p></section>
-  </div>`;
+  </div>
+  <section class="panel" id="composants"><h2>Composants</h2><p class="sub">Vérification…</p></section>`;
+  pageComposants();
 
   const out = (el, html) => { let o = el.querySelector('.out'); if (!o) { o = document.createElement('div'); o.className = 'out'; o.setAttribute('role', 'status'); el.append(o); } o.innerHTML = html; };
   if (note) out($(`[data-s="${note[0]}"]`), `<p class="ok">${esc(note[1])}</p>`);
@@ -1012,6 +1014,26 @@ async function pageAccounts(note) {
     const f = e.target;
     run(f.closest('[data-s]'), f.dataset.a, Object.fromEntries(new FormData(f)));
   };
+}
+async function pageComposants(maj, note) {
+  const el = $('#composants'); if (!el) return;
+  const niveaux = { obligatoire: 'Obligatoire', leger: 'Facultatif', lourd: 'Facultatif, lourd' };
+  let list;
+  try { list = await api(`/api/composants${maj ? '?maj=1' : ''}`); } catch (e) { el.innerHTML = `<h2>Composants</h2><p class="err">${esc(e.message)}</p>`; return; }
+  el.innerHTML = `<h2>Composants</h2><p class="sub">La même liste que l'installateur. Windows peut demander ton accord.</p>
+    ${note || ''}<ul class="found">${list.map((c) => `<li>${esc(c.nom)} · ${niveaux[c.niveau]} · <strong>${!c.installe ? 'manquant' : c.maj ? 'mise à jour disponible' : 'installé'}</strong>
+      ${!c.installe || c.maj ? `<button type="button" class="ghost" data-id="${esc(c.id)}" data-maj="${c.maj ? 1 : ''}" aria-label="${c.maj ? 'Mettre à jour' : 'Installer'} ${esc(c.nom)}">${c.maj ? 'Mettre à jour' : 'Installer'}</button>` : ''}</li>`).join('')}</ul>
+    <button type="button" class="ghost" data-maj-list>Chercher les mises à jour</button>`;
+  el.querySelector('[data-maj-list]').onclick = (e) => { e.target.disabled = true; e.target.textContent = 'Recherche…'; pageComposants(true); };
+  el.querySelectorAll('button[data-id]').forEach((b) => { b.onclick = async () => {
+    el.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    b.textContent = 'Installation…';
+    try {
+      let job = await api('/api/composants', { id: b.dataset.id, maj: Boolean(b.dataset.maj) });
+      while (job.state === 'running') { await new Promise((r) => setTimeout(r, 2000)); job = await api(`/api/jobs/${job.id}`); }
+      pageComposants(false, job.state === 'done' ? '' : `<p class="err">${esc(job.error || 'échec')}</p>`);
+    } catch (e) { pageComposants(false, `<p class="err">${esc(e.message)}</p>`); }
+  }; });
 }
 function watchClaude() {
   clearInterval(watchClaude.t);

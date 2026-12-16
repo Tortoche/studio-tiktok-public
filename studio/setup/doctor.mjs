@@ -53,6 +53,14 @@ if (strong) ok('Carte', `${strong} : le rendu EEVEE de Blender l'utilise d'offic
 else if (real.length) opt(`Seulement ${real.join(', ')}`, 'le rendu marchera mais sera lent (comptez plusieurs fois plus long)');
 else no('Aucune carte graphique détectée', 'le rendu EEVEE de Blender a besoin d\'une carte graphique (OpenGL 4.3)');
 
+head('Composants facultatifs (page Connexions)');
+if (WIN) {
+  const etats = run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(REPO, 'studio', 'setup', 'install.ps1'), '-Etat'], { shell: false, timeout: 120000 });
+  for (const c of JSON.parse(etats || '[]').filter((c) => c.niveau !== 'obligatoire')) {
+    c.installe ? ok(c.nom) : opt(`${c.nom} absent`, 'Studio › Connexions › Composants › Installer');
+  }
+}
+
 head('Claude (écrit les scripts et la mise en scène)');
 const st = run('claude', ['auth', 'status']);
 if (st === null && !run('claude', ['--version'])) no('Claude Code', 'npm install -g @anthropic-ai/claude-code');
